@@ -55,8 +55,8 @@ export function Settings() {
 
   return (
     <>
-      <h1>Settings</h1>
-      <div className="split">
+      <header className="band"><h1>Settings</h1></header>
+      <div className="page split">
         <section>
           <form onSubmit={submit}>
             <h2>Community and prices</h2>

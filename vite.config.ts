@@ -9,13 +9,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'] },
       manifest: {
         name: 'Community Waste Bank',
         short_name: 'Waste Bank',
         description: 'A savings account for recyclables, kept offline.',
-        theme_color: '#17489c',
-        background_color: '#e6edf5',
+        theme_color: '#e8960c',
+        background_color: '#e8960c',
         display: 'standalone',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

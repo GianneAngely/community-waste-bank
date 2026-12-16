@@ -74,12 +74,6 @@ export const paperSheet = (color: string) => surface(physical({ color, roughness
   diffuseColor.rgb *= .97 + .06 * grain;
   height += .0022 * noise(at * 13.) + .0012 * noise(at * 31.);`)
 
-export const concrete = (color: string) => surface(physical({ color, roughness: 0.88 }), /* glsl */ `
-  float cloud = fbm(at * .3 + 2.), mid = fbm(at * 1.5), fine = noise(at * 42.);
-  diffuseColor.rgb *= .8 + .34 * cloud + .14 * (mid - .5) + .05 * (fine - .5);
-  roughnessFactor -= .2 * smoothstep(.5, .75, cloud);
-  height += .012 * cloud + .0012 * fine;`)
-
 /** Woven plastic tape, the white sacks rice and feed come in. */
 export const woven = () => surface(physical({ color: '#f1eee4', roughness: 0.5, side: T.DoubleSide, sheen: 0.4, sheenRoughness: 0.5 }), /* glsl */ `
   vec2 w = vUv * vec2(330., 118.); vec2 c = fract(w) - .5; vec2 id = floor(w);
@@ -95,10 +89,6 @@ export const woven = () => surface(physical({ color: '#f1eee4', roughness: 0.5, 
   height += .0022 * tape + .006 * fbm(at * vec3(5., 2., 5.));`)
 
 export const rubber = () => physical({ color: '#17150f', roughness: 0.75 })
-
-/** Clear plastic or glass, lit through from behind. */
-export const clear = (color: string, thickness: number, roughness: number, ior = 1.5) =>
-  physical({ color: '#ffffff', transmission: 1, thickness, roughness, ior, attenuationColor: new T.Color(color), attenuationDistance: 0.35, side: T.DoubleSide, envMapIntensity: 1.4 })
 
 /** Thin clear plastic: see-through face on, milky at its edges, with reflections at full strength. */
 export function film(color: string, thin: number, thick: number, glsl: string) {
@@ -130,15 +120,44 @@ export function canvasMap(width: number, height: number, draw: (pen: CanvasRende
   return map
 }
 
-export function random(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 /** Turns a profile round the y axis. A profile that ends lower than it starts is read backwards, so its outside faces out. */
 export const lathe = (points: [number, number][], around = 64) =>
   new T.LatheGeometry((points[0][1] > points.at(-1)![1] ? points.toReversed() : points).map(([x, y]) => new T.Vector2(x, y)), around)
+
+/** Cut edges of corrugated board show the wave between two sheets. */
+export const board = () => surface(new T.MeshPhysicalMaterial({ roughness: 0.92, vertexColors: true }), /* glsl */ `
+  float kind = fract(vColor.r * 91.7 + vColor.b * 37.);
+  if (abs(face.y) < .6) {
+    float run = abs(face.z) > abs(face.x) ? at.x : at.z, v = vUv.y, wave = .5 + .33 * sin(run * 78. + kind * 40. + noise(at * 3.) * 3.);
+    bool open = (abs(face.z) > abs(face.x)) == (kind > .42);
+    float ply = smoothstep(.1, .16, v) * smoothstep(.9, .84, v);
+    float flute = open ? smoothstep(.2, .09, abs(v - wave)) : .55 + .3 * noise(vec3(run * 20., v * 3., kind * 9.));
+    float hole = ply * (1. - flute);
+    diffuseColor.rgb *= mix(1.06, .2, hole);
+    height -= .012 * hole;
+  }
+  diffuseColor.rgb *= .84 + .3 * fbm(at * vec3(1.6, 5., 1.6));
+  diffuseColor.rgb *= 1. - .35 * smoothstep(.62, .75, fbm(at * 2.4 + 8.)) * .7;
+  height += .003 * noise(at * vec3(40., 60., 40.));`)
+
+/** The side of a stack of paper. */
+export const pages = () => surface(new T.MeshPhysicalMaterial({ roughness: 0.85, vertexColors: true }), /* glsl */ `
+  float leaf = noise(vec3(at.x * 2.2, at.y * 190., at.z * 2.2)), curl = noise(vec3(at.x * 7., at.y * 60., at.z * 7.));
+  float side = step(abs(face.y), .6);
+  diffuseColor.rgb *= mix(1., .58 + .5 * leaf, side) * (.86 + .22 * curl);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.82, .68, .46), smoothstep(.45, .75, fbm(at * 1.3 + 2.)) * .6);
+  height += side * (.006 * leaf + .01 * curl);`)
+
+/** Old iron. */
+export const rust = () => surface(new T.MeshPhysicalMaterial({ roughness: 0.85, metalness: 0.35 }), /* glsl */ `
+  float a = fbm(at * 5. + vSeed * 40.), b = noise(at * 34.);
+  diffuseColor.rgb = mix(vec3(.11, .05, .03), vec3(.4, .14, .035), smoothstep(.3, .62, a)); diffuseColor.rgb *= .7 + .5 * b;
+  height += .006 * b + .006 * step(.5, fract(at.y * 9.)) * step(.3, vSeed);`)
+
+/** A printed drink can, creased. */
+export const lid = () => surface(new T.MeshPhysicalMaterial({ metalness: 1, roughness: 0.26 }), /* glsl */ `
+  float crease = abs(noise(at * 13. + vSeed * 20.) - .5);
+  float bare = max(smoothstep(.4, .0, length(at.xz) - .0) * .0, step(.62, noise(at * 5. + vSeed * 50.)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82), bare * .85);
+  roughnessFactor += .25 * noise(at * 9.);
+  height += .018 * crease;`)

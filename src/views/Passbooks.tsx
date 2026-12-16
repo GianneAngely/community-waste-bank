@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addEntry, balances, entryGrams, passbook, voidEntry } from '../core/ledger'
 import { formatKg, parseMoney } from '../core/money'
 import type { Entry, Household } from '../core/types'
-import { Dialog, Emblem, explain, newId, passbookNumber, showDate, today, useApp } from '../ui'
+import { Dialog, explain, newId, passbookNumber, showDate, today, useApp } from '../ui'
 
 export function Passbooks({ householdId }: { householdId?: string }) {
   const { book, money } = useApp()
@@ -16,10 +16,11 @@ export function Passbooks({ householdId }: { householdId?: string }) {
   const found = book.households.filter((h) => `${h.name} ${h.address}`.toLowerCase().includes(words))
   return (
     <>
-      <div className="title-row">
+      <header className="band title-row">
         <h1>Passbooks</h1>
         <button className="primary" onClick={() => setAdding(true)}>Add household</button>
-      </div>
+      </header>
+      <div className="page">
       {book.households.length > 0 && (
         <label className="search">
           Find a household
@@ -31,9 +32,8 @@ export function Passbooks({ householdId }: { householdId?: string }) {
           {found.map((h) => (
             <li key={h.id}>
               <a href={`#/passbooks/${h.id}`}>
-                <small>No. {passbookNumber(book, h.id)}</small>
-                <strong>{h.name}</strong>
-                <span>{h.address}{h.left && ', left'}</span>
+                <small>{passbookNumber(book, h.id)}</small>
+                <span><strong>{h.name}</strong><span>{h.address}{h.left && ', left'}</span></span>
                 <b className="num">{money(savings.get(h.id) ?? 0)}</b>
               </a>
             </li>
@@ -42,6 +42,7 @@ export function Passbooks({ householdId }: { householdId?: string }) {
       ) : (
         <p className="hint">{book.households.length ? `No household matches "${query}".` : 'No households yet. Add the first one to open its passbook.'}</p>
       )}
+      </div>
       {adding && <HouseholdForm onClose={() => setAdding(false)} />}
     </>
   )
@@ -95,13 +96,6 @@ function HouseholdForm({ household, onClose }: { household?: Household; onClose:
   )
 }
 
-const PAGE_LINES = 10
-
-/** Stars fill the space before an amount, the way bank printers do, so no digit can be added in front. */
-function Printed({ children }: { children: string }) {
-  return <><span className="stars" aria-hidden="true">{'*'.repeat(Math.max(0, 11 - children.length))}</span>{children}</>
-}
-
 function Passbook({ household }: { household: Household }) {
   const { book, money } = useApp()
   const [open, setOpen] = useState<'edit' | 'withdraw' | Entry | null>(null)
@@ -112,56 +106,48 @@ function Passbook({ household }: { household: Household }) {
 
   return (
     <>
-      <div className="title-row no-print">
-        <a href="#/passbooks">All passbooks</a>
-        <div className="actions">
+      <header className="band">
+        <a className="no-print" href="#/passbooks">All passbooks</a>
+        <div className="title-row">
+          <div>
+            <p className="print-only">{book.settings.community || 'Community Waste Bank'}{book.settings.isSample && ', sample data'}</p>
+            <h1>{household.name}</h1>
+            <p>Passbook {passbookNumber(book, household.id)}, {household.address}. Member since {showDate(household.joined)}.</p>
+          </div>
+          <p className="savings">Savings <b>{money(balance)}</b> {formatKg(brought)} kg brought in so far</p>
+        </div>
+        <div className="actions no-print">
           {!household.left && <a className="button primary" href={`#/weigh-in/${household.id}`}>Weigh in</a>}
           <button onClick={() => setOpen('withdraw')} disabled={balance <= 0}>Withdraw savings</button>
           <button onClick={() => print()}>Print passbook</button>
           <button onClick={() => setOpen('edit')}>Edit household</button>
         </div>
+      </header>
+      <div className="page scroll">
+        <table className="passbook">
+          <thead>
+            <tr><th>Date</th><th>Entry</th><th className="num">In</th><th className="num">Out</th><th className="num">Savings</th><th className="no-print"><span className="sr">Correct</span></th></tr>
+          </thead>
+          <tbody>
+            {rows.map(({ entry, change, balance }) => (
+              <tr key={entry.id} className={entry.voided ? 'voided' : ''}>
+                <td className="nowrap">{showDate(entry.date)}</td>
+                <td>
+                  <span>{entry.kind === 'deposit'
+                    ? entry.lines.map((line) => `${name(line.materialId)} ${formatKg(line.grams)}\u00a0kg`).join(', ')
+                    : 'Savings paid out'}</span>
+                  {entry.voided && <em>Voided: {entry.voided.reason}</em>}
+                </td>
+                <td className="num">{entry.voided ? <i className="void">Void</i> : change > 0 && money(change)}</td>
+                <td className="num">{change < 0 && money(-change)}</td>
+                <td className="num">{money(balance)}</td>
+                <td className="num no-print">{!entry.voided && <button className="quiet" onClick={() => setOpen(entry)}>Void</button>}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={6}>This passbook is empty. The first deposit will appear here.</td></tr>}
+          </tbody>
+        </table>
       </div>
-      <article className="passbook">
-        <header className="cover">
-          <p className="plate">No. {passbookNumber(book, household.id)}{book.settings.isSample && <span>Sample</span>}</p>
-          <Emblem />
-          <h1>{household.name}</h1>
-          <p>{household.address}<br />Member since {showDate(household.joined)}</p>
-          <p className="bank">{book.settings.community || 'Community Waste Bank'}</p>
-        </header>
-        <div className="page">
-          <p className="savings">Savings <b>{money(balance)}</b><span>{formatKg(brought)} kg brought in so far</span></p>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr><th className="line">Line</th><th>Date</th><th>Entry</th><th className="num">In</th><th className="num">Out</th><th className="num">Savings</th><th className="no-print"><span className="sr">Correct</span></th></tr>
-              </thead>
-              <tbody>
-                {rows.map(({ entry, change, balance }, i) => (
-                  <tr key={entry.id} className={entry.voided ? 'voided' : ''}>
-                    <td className="line">{i + 1}</td>
-                    <td className="nowrap">{showDate(entry.date)}</td>
-                    <td>
-                      <span>{entry.kind === 'deposit'
-                        ? entry.lines.map((line) => `${name(line.materialId)} ${formatKg(line.grams)}\u00a0kg`).join(', ')
-                        : 'Savings paid out'}</span>
-                      {entry.voided && <em>Voided: {entry.voided.reason}</em>}
-                    </td>
-                    <td className="num">{entry.voided ? <i className="cancel" aria-hidden="true">Void</i> : change > 0 && <Printed>{money(change)}</Printed>}</td>
-                    <td className="num">{change < 0 && <Printed>{money(-change)}</Printed>}</td>
-                    <td className="num"><Printed>{money(balance)}</Printed></td>
-                    <td className="no-print">{!entry.voided && <button className="quiet" onClick={() => setOpen(entry)}>Void</button>}</td>
-                  </tr>
-                ))}
-                {!rows.length && <tr><td className="line">1</td><td colSpan={6}>This passbook is empty. The first deposit will appear here.</td></tr>}
-                {Array.from({ length: Math.max(0, PAGE_LINES - Math.max(rows.length, 1)) }, (_, i) => (
-                  <tr key={i} className="blank" aria-hidden="true"><td className="line">{Math.max(rows.length, 1) + i + 1}</td><td colSpan={6} /></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </article>
       {open === 'edit' && <HouseholdForm household={household} onClose={() => setOpen(null)} />}
       {open === 'withdraw' && <WithdrawForm household={household} balance={balance} onClose={() => setOpen(null)} />}
       {open && typeof open === 'object' && <VoidForm entry={open} onClose={() => setOpen(null)} />}

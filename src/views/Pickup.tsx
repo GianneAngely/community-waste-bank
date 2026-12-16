@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addEntry, byTime, entryGrams, stock } from '../core/ledger'
 import { formatKg, parseKg, parseMoney } from '../core/money'
 import type { Entry, Sale } from '../core/types'
-import { explain, newId, showDate, Swatch, today, useApp } from '../ui'
+import { explain, newId, showDate, today, useApp } from '../ui'
 import { VoidForm } from './Passbooks'
 
 export function Pickup() {
@@ -44,9 +44,11 @@ export function Pickup() {
 
   return (
     <>
-      <h1>Pickups</h1>
-      <p className="lead">Material only counts as sent to recyclers once someone has picked it up and it is written down here.</p>
-      <div className="split">
+      <header className="band">
+        <h1>Pickups</h1>
+        <p>Material only counts as sent to recyclers once someone has picked it up and it is written down here.</p>
+      </header>
+      <div className="page split">
         <section>
           <h2>Record a pickup</h2>
           {available.length ? (
@@ -56,7 +58,7 @@ export function Pickup() {
                 <tbody>
                   {available.map((m) => (
                     <tr key={m.id}>
-                      <th scope="row"><Swatch color={m.color} /> {m.name}</th>
+                      <th scope="row">{m.name}</th>
                       <td className="num">{formatKg(stored.get(m.id)!)} kg</td>
                       <td><input inputMode="decimal" autoComplete="off" aria-label={`${m.name} taken, in kg`} placeholder="0.0"
                         value={weights[m.id] ?? ''} onChange={(e) => setWeights({ ...weights, [m.id]: e.target.value })} /></td>

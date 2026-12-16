@@ -1,12 +1,17 @@
-// The dial scale: enamelled steel, a glass face, and a sack of bottles on the pan.
-// Dark hand: kilograms sent to recyclers. Red hand: everything collected so far.
+// The dial scale: enamelled steel, a glass face, and a sack on the pan, filled with what is being weighed.
+// On the overview the black hand shows kilograms sent to recyclers and the red hand everything collected.
 import * as T from 'three'
-import { canvasMap, enamel, film, lathe, metal, pane, paperSheet, random, rubber, surface, woven } from './matter'
+import { board, canvasMap, enamel, film, lathe, lid, metal, pages, pane, paperSheet, rubber, rust, surface, woven } from './matter'
+import { random } from './random'
+import { SACK } from './sack'
 import type { Look, Piece } from './stage'
+
+/** Where the camera stands. */
+export type View = 'front' | 'opening'
 
 export const MARIGOLD = '#e8960c'
 
-export const scaleLook = (): Look => ({
+export const scaleLook = (view: View): Look => ({
   backdrop: paperSheet(MARIGOLD),
   key: { color: '#fff0d8', power: 3.5, from: [-14, 17, 13], size: 9 },
   dome: { color: '#ffe2b4', power: 0.95 },
@@ -21,16 +26,10 @@ export const scaleLook = (): Look => ({
     [-4, 7, -15, 14, 9, 1.3, '#ffd9a0'],
     [0, -9, 0, 40, 40, 0.8, '#c99a55'],
   ],
-  env: 0.5, exposure: 1, turn: -0.4, height: 0.16,
+  env: 0.5, exposure: 1, ...(view === 'opening' ? { turn: 0.52, height: 0.24 } : { turn: -0.4, height: 0.16 }),
 })
 
 const DIAL = 1.36, DIAL_Y = 2.28, FRONT = 1.02
-
-/** The next round number a dial could be made for. */
-export const dialMax = (grams: number) => {
-  const kg = Math.max(grams / 1000, 10), step = 10 ** Math.floor(Math.log10(kg))
-  return [1, 2, 5, 10].map((n) => n * step).find((n) => n >= kg * 1.02)! * 1000
-}
 
 function face(max: number) {
   return canvasMap(1536, 1536, (pen) => {
@@ -52,7 +51,7 @@ function face(max: number) {
     pen.textAlign = 'center'; pen.textBaseline = 'middle'
     pen.font = `700 ${max >= 1e6 ? 92 : 108}px "Instrument Sans Variable"`
     for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2, text = String((max / 1000) * (i / 10))
+      const a = (i / 10) * Math.PI * 2, text = String(+((max / 1000) * (i / 10)).toFixed(2))
       pen.fillText(text, Math.sin(a) * 482, -Math.cos(a) * 512 + 6)
     }
     pen.font = '600 92px "Instrument Sans Variable"'; pen.fillText('kg', 0, 246)
@@ -69,61 +68,10 @@ function bottle(height: number, r: number) {
   return { body, cap, label }
 }
 
-/** Lets a tube of cloth settle over a heap of round things, then keeps the shape it came to rest in. */
+/** The cloth, draped beforehand by tools/drape-sack.ts. */
 function sack() {
-  const rnd = random(11), NU = 132, NV = 50, L = 3.9, RING = 1.66
-  const balls: [number, number, number, number][] = [[0, 2.3, 0, 0.98]]
-  for (let layer = 0; layer < 4; layer++)
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2 + layer * 0.5 + rnd() * 0.35, r = [1.08, 1.12, 1.02, 0.72][layer]
-      balls.push([Math.cos(a) * r, 0.44 + layer * 0.6 + rnd() * 0.12, Math.sin(a) * r, 0.42 + rnd() * 0.17])
-    }
-  const count = NU * NV, at = new Float32Array(count * 3), old = new Float32Array(count * 3)
-  for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) {
-    const i = (v * NU + u) * 3, a = (u / NU) * Math.PI * 2, s = (v / (NV - 1)) * L, r = s < 0.3 ? 1.2 + s * 1.6 : 1.68 + 0.05 * Math.sin(a * 9 + v * 0.1)
-    at[i] = Math.cos(a) * r; at[i + 1] = 0.02 + Math.max(0, s - 0.12); at[i + 2] = Math.sin(a) * r
-  }
-  old.set(at)
-  const du = (Math.PI * 2 * RING) / NU, dv = L / (NV - 1), links: [number, number, number, number][] = []
-  const id = (u: number, v: number) => v * NU + ((u + NU) % NU)
-  for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) {
-    links.push([id(u, v), id(u + 1, v), du * (v > NV - 9 ? 1.06 : 1), 1])
-    if (v + 1 < NV) {
-      links.push([id(u, v), id(u, v + 1), dv, 1])
-      links.push([id(u, v), id(u + 1, v + 1), Math.hypot(du, dv), 0.35], [id(u + 1, v), id(u, v + 1), Math.hypot(du, dv), 0.35])
-    }
-    links.push([id(u, v), id(u + 2, v), du * 2, 0.12])
-    if (v + 2 < NV) links.push([id(u, v), id(u, v + 2), dv * 2, 0.12])
-  }
-  for (let step = 0; step < 170; step++) {
-    for (let i = 0; i < at.length; i++) {
-      const move = (at[i] - old[i]) * 0.94
-      old[i] = at[i]
-      at[i] += move + (i % 3 === 1 ? -0.0016 : 0)
-    }
-    for (let pass = 0; pass < 4; pass++)
-      for (const [a, b, rest, stiff] of links) {
-        const i = a * 3, j = b * 3, x = at[j] - at[i], y = at[j + 1] - at[i + 1], z = at[j + 2] - at[i + 2]
-        const d = Math.sqrt(x * x + y * y + z * z) || 1, k = ((d - rest) / d) * 0.5 * stiff
-        at[i] += x * k; at[i + 1] += y * k; at[i + 2] += z * k
-        at[j] -= x * k; at[j + 1] -= y * k; at[j + 2] -= z * k
-      }
-    // Somebody holds the mouth open while the sack fills, then lets go.
-    if (step < 130) for (let u = 0; u < NU; u++) {
-      const i = id(u, NV - 1) * 3, a = (u / NU) * Math.PI * 2, r = 1.12 + 0.09 * Math.sin(a * 3) + 0.05 * Math.sin(a * 7 + 1)
-      at[i] = Math.cos(a) * r; at[i + 1] = 3.02 + 0.1 * Math.sin(a * 2 + 1); at[i + 2] = Math.sin(a) * r
-    }
-    for (let i = 0; i < at.length; i += 3) {
-      for (const [bx, by, bz, r] of balls) {
-        const x = at[i] - bx, y = at[i + 1] - by, z = at[i + 2] - bz, d2 = x * x + y * y + z * z
-        if (d2 >= r * r || !d2) continue
-        const k = r / Math.sqrt(d2)
-        at[i] = bx + x * k; at[i + 1] = by + y * k; at[i + 2] = bz + z * k
-        for (let n = 0; n < 3; n++) old[i + n] += (at[i + n] - old[i + n]) * 0.6
-      }
-      if (at[i + 1] < 0.015) { at[i + 1] = 0.015; old[i] += (at[i] - old[i]) * 0.7; old[i + 2] += (at[i + 2] - old[i + 2]) * 0.7 }
-    }
-  }
+  const NU = 132, NV = 50, raw = new Int16Array(Uint8Array.from(atob(SACK), (c) => c.charCodeAt(0)).buffer)
+  const at = Float32Array.from(raw, (v) => v / 8000), id = (u: number, v: number) => v * NU + (u % NU)
   const geometry = new T.BufferGeometry(), position: number[] = [], uv: number[] = [], index: number[] = []
   for (let v = 0; v < NV; v++) for (let u = 0; u <= NU; u++) {
     const i = id(u, v) * 3
@@ -143,10 +91,23 @@ function sack() {
   return geometry
 }
 
-export interface Reading { sent: [before: number, now: number]; collected: [before: number, now: number]; drop: boolean; onCount: (grams: number) => void }
+export interface Motion {
+  /** What happens to the sack: it is already there, it drops in, it makes way for a new one, it leaves, or the pan is empty. */
+  sack: 'rest' | 'drop' | 'swap' | 'leave' | 'empty'
+  /** Grams under each hand, before and after. */
+  black: [number, number]
+  red?: [number, number]
+  max: number
+  material?: string
+  /** Weighing is quick: the hand falls back to zero between two sacks, and nothing waits. */
+  quick?: boolean
+  onCount?: (grams: number) => void
+  onLand?: () => void
+}
+export interface Scale extends Piece { show: (motion: Motion) => void }
 
-export function buildScale(reading: Reading): Piece {
-  const object = new T.Group(), top = new T.Group(), load = new T.Group(), rnd = random(5)
+export function buildScale(): Scale {
+  const object = new T.Group(), top = new T.Group(), load = new T.Group()
   const put = (geometry: T.BufferGeometry, material: T.Material, into: T.Object3D = object, casts = true) => {
     const mesh = new T.Mesh(geometry, material)
     mesh.castShadow = casts; mesh.receiveShadow = true
@@ -176,9 +137,8 @@ export function buildScale(reading: Reading): Piece {
   const dial = new T.Group()
   dial.position.set(0, DIAL_Y, FRONT); object.add(dial)
   put(lathe([[DIAL - 0.07, 0.02], [DIAL - 0.07, 0.12], ...Array.from({ length: 17 }, (_, i): [number, number] => [DIAL + 0.04 - 0.11 * Math.cos((i / 16) * Math.PI), 0.12 + 0.13 * Math.sin((i / 16) * Math.PI)]), [DIAL + 0.15, -0.06]], 128).rotateX(Math.PI / 2), polished, dial)
-  const max = dialMax(Math.max(...reading.collected, ...reading.sent))
   const card = new T.CircleGeometry(DIAL - 0.04, 96)
-  const cardMat = surface(new T.MeshPhysicalMaterial({ map: face(max), roughness: 0.62 }), 'diffuseColor.rgb *= .95 + .1 * fbm(at * 3.); height += .001 * noise(at * 30.);')
+  const cardMat = surface(new T.MeshPhysicalMaterial({ map: face(1_000_000), roughness: 0.62 }), 'diffuseColor.rgb *= .95 + .1 * fbm(at * 3.); height += .001 * noise(at * 30.);')
   put(card, cardMat, dial).position.z = 0.015
   const hand = (shape: T.Shape, z: number, material: T.Material) => {
     const mesh = put(new T.ExtrudeGeometry(shape, { depth: 0.012, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 }), material, dial)
@@ -200,45 +160,127 @@ export function buildScale(reading: Reading): Piece {
   for (let i = 0; i < 4; i++) { const arm = put(new T.BoxGeometry(1.8, 0.09, 0.16).translate(0.9, 0, 0), steel, top); arm.position.y = 4.36; arm.rotation.y = Math.PI / 4 + (i * Math.PI) / 2; arm.rotation.z = 0.02 }
   put(lathe([[0, 4.42], [1.75, 4.42], [2.0, 4.45], [2.16, 4.55], [2.24, 4.72], [2.27, 4.735], [2.3, 4.72], [2.3, 4.7], [2.22, 4.52], [2.04, 4.41], [1.78, 4.375], [0, 4.375]], 128), metal('#d8d6d0', 0.2, true), top)
 
-  // The sack, full of bottles.
+  // The sack. Its cloth never changes, only what is in it.
   load.position.y = 4.43; top.add(load)
   put(sack(), woven(), load).rotation.y = 0.6
-  const { body, cap, label } = bottle(1.75, 0.31)
-  const tints = ['#eef6f6', '#ffffff', '#d5edf2', '#ffffff'], caps = ['#f4f2ec', '#b3160c', '#f4f2ec', '#b3160c', '#24506e', '#f4f2ec']
-  const plastic = tints.map((tint) => film(tint, 0.1, 0.75, 'height += .02 * fbm(at * 3. + 2.) + .012 * abs(noise(at * 7.) - .5);'))
-  const poses: [number, number, number, number, number][] = [[0.08, 2.75, 0.02, 0.06, -0.12], [-0.5, 2.5, 0.12, 0.1, 0.3], [0.58, 2.48, 0.06, 0.12, -0.34], [-0.1, 2.5, -0.52, -0.3, 0.1], [0.34, 2.36, 0.48, 0.3, -0.16], [-0.24, 2.3, 0.56, 0.36, 0.16], [-0.6, 2.34, -0.38, -0.2, 0.4], [0.56, 2.36, -0.45, -0.3, -0.3]]
-  const labelMat = surface(new T.MeshPhysicalMaterial({ color: '#f3f1ea', roughness: 0.4, side: T.DoubleSide }), `
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.48, .02, .012), smoothstep(.79, .8, at.y) * smoothstep(1., .99, at.y));
-    height += .006 * fbm(at * 6.);`)
-  poses.forEach(([x, y, z, rx, rz], i) => {
-    const one = new T.Group()
-    one.position.set(x, y - 0.65, z); one.rotation.set(rx, rnd() * 6, rz, 'YXZ'); one.rotation.set(rx, 0, rz)
-    put(body, plastic[i % plastic.length], one)
-    put(cap, surface(new T.MeshPhysicalMaterial({ color: caps[i % caps.length], roughness: 0.38 }), 'float a = atan(at.z, at.x); height += .004 * sin(a * 60.) * step(.1, length(at.xz));'), one)
-    if (i % 3 !== 1) put(label, labelMat, one)
-    load.add(one)
-  })
+  fillings(put).forEach((group, name) => { group.name = name; load.add(group) })
 
-  const { sent, collected, drop, onCount } = reading
-  const FALL = 0.62, START = 0.45
-  const ring = (t: number) => t <= 0 ? 0 : 1 - Math.exp(-1.75 * t) * Math.cos(t * 6.2)
+  const START = 0.15
+  let max = 1_000_000, now: Motion = { sack: 'empty', black: [0, 0], max }, inside = '', landed = false, told = -1, black = 0
   const turn = (grams: number) => -(grams / max) * Math.PI * 2
-  let told = -1
+  const ring = (t: number) => t <= 0 ? 0 : 1 - Math.exp(-(now.quick ? 2.6 : 1.75) * t) * Math.cos(t * (now.quick ? 8 : 6.2))
+  const dress = (material = 'pet') => {
+    if (inside === material) return
+    inside = material
+    const known = load.children.some((group) => group.name === material)
+    for (const group of load.children) if (group.name) group.visible = group.name === (known ? material : 'other')
+  }
+  const setDial = (next: number) => {
+    if (next === max) return
+    max = next
+    cardMat.map?.dispose()
+    cardMat.map = face(max)
+  }
   return {
     object, tall: 8.75, middle: 3.98,
-    step(time) {
-      const t = drop ? time - START : 1e6, after = ring(t - FALL)
-      const high = t < 0 ? 1 : Math.max(0, 1 - (t / FALL) ** 2)
+    show(motion) {
+      now = motion; landed = false; told = -1; black = dark.rotation.z
+      red.visible = !!motion.red
+      if (motion.sack !== 'swap' && motion.sack !== 'leave') { dress(motion.material); setDial(motion.max) }
+    },
+    step(clock) {
+      const { sack: move, quick } = now
+      const LIFT = move === 'swap' || move === 'leave' ? (quick ? 0.2 : 0.42) : 0, WAIT = move === 'drop' && !quick ? START : 0, FALL = quick ? 0.4 : 0.62
+      const still = move === 'rest' || move === 'empty', t = still ? 1e6 : clock, since = move === 'leave' ? -1 : t - LIFT - WAIT - FALL
+      const up = Math.min(1, t / (LIFT || 1)), lifting = LIFT > 0 && t < LIFT
+      if (!lifting) { dress(now.material); setDial(now.max) }
+      const high = lifting ? up * up : move === 'leave' ? 1 : since >= 0 ? 0 : 1 - Math.max(0, (t - LIFT - WAIT) / FALL) ** 2
+      const after = ring(since), squash = since > 0 ? Math.exp(-5 * since) * Math.cos(since * 17) * 0.09 : 0
+      load.visible = move !== 'empty' && high < 1
       load.position.y = 4.43 + high * 6.5
-      top.position.y = -0.13 * after
-      const squash = t > FALL ? Math.exp(-5 * (t - FALL)) * Math.cos((t - FALL) * 17) * 0.09 : -0.03 * Math.min(1, Math.max(0, t / FALL))
       load.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5)
-      dark.rotation.z = turn(sent[0] + (sent[1] - sent[0]) * after)
-      red.rotation.z = turn(collected[0] + (collected[1] - collected[0]) * after)
-      const count = Math.round((sent[0] + (sent[1] - sent[0]) * Math.min(1, after < 1 && t - FALL < 0.3 ? Math.max(0, after) : 1 - Math.exp(-3.2 * Math.max(0, t - FALL)))) / 1000) * 1000
-      const shown = t - FALL > 2.2 ? sent[1] : count
-      if (shown !== told) onCount((told = shown))
-      return t - FALL < 3.6
+      top.position.y = move === 'empty' ? 0 : lifting ? -0.13 * (1 - up) : -0.13 * after
+      const reading = ([from, to]: [number, number]) => turn(from + (to - from) * (still ? 1 : after))
+      dark.rotation.z = quick && since < 0 ? black * Math.max(0, 1 - t / (LIFT || 0.2)) ** 2 : move === 'empty' ? turn(now.black[1]) : reading(now.black)
+      if (now.red) red.rotation.z = move === 'empty' ? turn(now.red[1]) : reading(now.red)
+      if (since >= 0 && !landed) { landed = true; now.onLand?.() }
+      if (now.onCount) {
+        const [from, to] = quick ? [0, now.black[1]] : now.black, unit = quick ? 100 : 1000, part = since > 2.2 ? 1 : since < 0 ? 0 : since < 0.3 ? Math.max(0, after) : 1 - Math.exp(-3.2 * since)
+        const shown = part === 1 ? to : Math.round((from + (to - from) * Math.min(1, part)) / unit) * unit
+        if (shown !== told) now.onCount((told = shown))
+      }
+      return move === 'leave' ? t < LIFT + 0.1 : since < (quick ? 2.4 : 3.2)
     },
   }
+}
+
+type Put = (geometry: T.BufferGeometry, material: T.Material, into: T.Object3D) => T.Mesh
+
+/** What can stick out of the sack, by material. */
+function fillings(put: Put) {
+  const rnd = random(5), groups = new Map<string, T.Group>()
+  const group = (name: string) => { const g = new T.Group(); g.visible = false; groups.set(name, g); return g }
+  const tint = (geometry: T.BufferGeometry, color: string) => {
+    const c = new T.Color(color), count = geometry.attributes.position.count
+    geometry.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(), 3))
+    return geometry
+  }
+  // Nothing leans towards the camera, where you would look into it from above.
+  const spots: [number, number, number, number, number][] = [[0.08, 2.1, 0.02, -0.06, -0.12], [-0.52, 1.86, 0.2, 0.04, 0.3], [0.6, 1.84, 0.14, 0.04, -0.34], [-0.1, 1.95, -0.52, -0.3, 0.1], [0.3, 1.74, 0.5, 0.06, -0.14], [-0.22, 1.7, 0.56, 0.06, 0.12], [-0.6, 1.74, -0.38, -0.2, 0.4], [0.56, 1.76, -0.45, -0.3, -0.3]]
+
+  const pet = group('pet'), { body, cap, label } = bottle(1.75, 0.31)
+  const caps = ['#f4f2ec', '#b3160c', '#f4f2ec', '#b3160c', '#f4f2ec', '#b3160c', '#b3160c', '#f4f2ec']
+  const plastic = film('#eef6f6', 0.16, 0.95, 'height += .02 * fbm(at * 3. + 2.) + .012 * abs(noise(at * 7.) - .5);')
+  const ridged = 'float a = atan(at.z, at.x); height += .004 * sin(a * 60.) * step(.1, length(at.xz));'
+  const lids = new Map([...new Set(caps)].map((color) => [color, surface(new T.MeshPhysicalMaterial({ color, roughness: 0.38 }), ridged)]))
+  const printed = surface(new T.MeshPhysicalMaterial({ color: '#f3f1ea', roughness: 0.4 }), `
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.48, .02, .012), smoothstep(.79, .8, at.y) * smoothstep(1., .99, at.y));
+    height += .006 * fbm(at * 6.);`)
+  spots.forEach(([x, y, z, rx, rz], i) => {
+    const one = new T.Group()
+    one.position.set(x, y, z); one.rotation.set(rx, 0, rz)
+    put(body, plastic, one); put(cap, lids.get(caps[i])!, one)
+    // The bottle in front has lost its label: a band of red there looks like a cup.
+    if (i % 3 !== 1 && i !== 5) put(label, printed, one)
+    pet.add(one)
+  })
+
+  const glass = group('glass'), q = (x: number, y: number): [number, number] => [x * 0.27, y * 1.85]
+  const wine = lathe([q(0, 0.03), q(0.6, 0.02), q(0.9, 0), q(1, 0.03), q(1, 0.56), q(0.95, 0.63), q(0.72, 0.71), q(0.45, 0.78), q(0.38, 0.84), q(0.36, 0.94), q(0.44, 0.945), q(0.44, 0.975), q(0.38, 1), q(0.26, 1)], 48)
+  const greens = ['#16401f', '#4a2207', '#1d4f27'].map((color) => film(color, 0.82, 0.96, 'height += .004 * fbm(at * 5.); diffuseColor.rgb *= .7 + .6 * smoothstep(.2, 1., length(at.xz) * 3.6);'))
+  spots.forEach(([x, y, z, rx, rz], i) => { const m = put(wine, greens[i % 3], glass); m.position.set(x, y - 0.05, z); m.rotation.set(rx, 0, rz) })
+
+  const cardboard = group('cardboard'), kraft = board()
+  ;[[-0.1, 2.15, -0.5, 1.5, -0.2, 0.06], [0.25, 2.1, -0.28, 1.35, -0.12, -0.12], [-0.3, 2.0, -0.05, 1.3, -0.05, 0.16], [0.35, 1.9, 0.16, 1.1, 0.0, -0.2], [-0.15, 1.8, 0.36, 1.2, 0.05, 0.05], [0.12, 1.66, 0.58, 1.0, 0.1, -0.04]].forEach(([x, y, z, w, rx, rz], i) => {
+    const sheet = tint(new T.BoxGeometry(w, 0.075, 1.7), ['#b3936c', '#a5845d', '#bd9f78', '#98795a', '#c2a680', '#ad8c65'][i]).rotateX(0)
+    const m = put(sheet, kraft, cardboard); m.position.set(x, y + 0.4, z); m.rotation.set(Math.PI / 2 + rx, 0, 0); m.rotateY(rz)
+  })
+
+  const paper = group('paper'), leaves = pages(), twine = new T.MeshStandardMaterial({ color: '#8e1a10', roughness: 0.9 })
+  ;[[-0.48, 2.5, 0.1, 0.25, 0.14], [0.5, 2.45, 0.12, -0.3, -0.16], [0.0, 2.65, -0.45, 0.05, 0.03], [0.05, 2.28, 0.6, 0.12, 0.02]].forEach(([x, y, z, ry, rz], i) => {
+    const bundle = new T.Group(); bundle.position.set(x, y, z); bundle.rotation.set(0.05, ry, rz)
+    for (let k = 0; k < 9; k++) {
+      const leaf = put(tint(new T.BoxGeometry(0.92 + rnd() * 0.04, 0.062, 0.7 + rnd() * 0.04), ['#e9e6de', '#dcd8cd', '#efede8', '#cfccc4'][(k + i) % 4]), leaves, bundle)
+      leaf.position.set((rnd() - 0.5) * 0.03, (k - 4) * 0.066, (rnd() - 0.5) * 0.03)
+    }
+    for (const side of [0, 1]) { const tie = put(new T.TorusGeometry(0.5, 0.012, 6, 4).rotateZ(Math.PI / 4), twine, bundle); tie.scale.set(side ? 1.05 : 1.35, 0.86, 1); tie.rotation.y = side * Math.PI / 2 }
+    paper.add(bundle)
+  })
+
+  const cans = group('cans'), r = 0.25, tin = lathe([[0, 0.03], [r * 0.72, 0.03], [r * 0.8, 0], [r, 0.07], [r, 0.6], [r * 0.82, 0.7], [r * 0.82, 0.72], [r * 0.76, 0.72], [r * 0.74, 0.69], [0, 0.69]], 48)
+  const prints = ['#b3160c', '#e8e6e1', '#c9c6bf', '#8e1a10'].map((color) => { const m = lid(); m.color.set(color); return m })
+  for (let i = 0; i < 17; i++) {
+    const ring = i < 8 ? 0 : i < 14 ? 1 : 2, a = i * 2.4 + ring, far = [0.8, 0.5, 0.22][ring]
+    const m = put(tin, prints[i % 4], cans); m.position.set(Math.cos(a) * far, 2.28 + ring * 0.27 + rnd() * 0.1, Math.sin(a) * far); m.rotation.set(rnd() * 2.6, rnd() * 6, rnd() * 2.6)
+  }
+
+  const iron = group('iron'), old = rust(), pipe = metal('#8d8a84', 0.42)
+  spots.concat(spots.map(([x, y, z, rx, rz]) => [-z * 0.8, y - 0.1, x * 0.8, rx * 0.7, rz * 0.8])).forEach(([x, y, z, rx, rz], i) => {
+    const thick = 0.05 + rnd() * 0.06, m = put(i % 5 === 2 ? lathe([[thick * 1.5, 0], [thick * 1.6, 2], [thick * 1.25, 2], [thick * 1.2, 1.6]], 28) : new T.CylinderGeometry(thick, thick, 2 + rnd() * 0.3, 18).translate(0, 1, 0), i % 5 === 2 ? pipe : old, iron)
+    m.position.set(x, y - 0.35 + rnd() * 0.2, z); m.rotation.set(rx * 1.2, 0, rz * 1.3)
+  })
+
+  // Something this app has no picture for: the sack is simply full.
+  const other = group('other'), mound = put(new T.SphereGeometry(1.06, 48, 24), woven(), other); mound.scale.y = 0.42; mound.position.y = 2.6
+  return groups
 }

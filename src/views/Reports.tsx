@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { reportCsv } from '../core/csv'
+import { active, stock } from '../core/ledger'
 import { formatKg } from '../core/money'
 import { monthsEnding, periodReport } from '../core/reports'
-import { download, showDate, showMonth, Swatch, today, useApp } from '../ui'
+import { download, showDate, showMonth, today, useApp } from '../ui'
 
 export function Reports() {
   const { book, money } = useApp()
@@ -17,8 +18,11 @@ export function Reports() {
 
   return (
     <>
+      <header className="band no-print"><h1>Reports</h1></header>
+      <div className="page">
+      <Glance />
       <div className="report-tools no-print">
-        <h1>Reports</h1>
+        <h2>Report to print</h2>
         <label>Covers
           <select value={length} onChange={(e) => setLength(Number(e.target.value) as 1 | 6)}>
             <option value={1}>One month</option>
@@ -58,7 +62,7 @@ export function Reports() {
               <tbody>
                 {materials.map((m) => (
                   <tr key={m.id}>
-                    <th scope="row"><Swatch color={m.color} /> {m.name}</th>
+                    <th scope="row">{m.name}</th>
                     {length === 6 && each.map((r, i) => <td key={i} className="num">{formatKg(r.collected.get(m.id) ?? 0)}</td>)}
                     <td className="num">{formatKg(whole.collected.get(m.id) ?? 0)}</td>
                     <td className="num">{formatKg(whole.sent.get(m.id) ?? 0)}</td>
@@ -97,6 +101,54 @@ export function Reports() {
         </table>
         <footer>Prepared {showDate(today())}. Covers {showDate(whole.from)} to {showDate(whole.to)}. Voided entries are not counted.</footer>
       </article>
+      </div>
     </>
+  )
+}
+
+/** Where all material went so far, and how the last six months compare. */
+function Glance() {
+  const { book } = useApp()
+  const stored = stock(book.entries), sent = new Map<string, number>()
+  for (const entry of active(book.entries))
+    if (entry.kind === 'sale') for (const line of entry.lines) sent.set(line.materialId, (sent.get(line.materialId) ?? 0) + line.grams)
+  const rows = book.materials.map((m) => ({ ...m, sent: sent.get(m.id) ?? 0, waits: stored.get(m.id) ?? 0 })).filter((m) => m.sent + m.waits)
+  if (!rows.length) return null
+  const months = monthsEnding(today().slice(0, 7), 6).map((month) => ({ month, grams: periodReport(book, month).collectedTotal }))
+  const most = Math.max(...rows.map((m) => m.sent + m.waits)), peak = Math.max(...months.map((m) => m.grams), 1)
+  return (
+    <div className="glance split no-print">
+      <section>
+        <h2>By material, so far</h2>
+        <table>
+          <thead><tr><th>Material</th><th><span className="sr">Share</span></th><th className="num"><i className="key" />Sent, kg</th><th className="num"><i className="key waits" />Waiting, kg</th></tr></thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.id}>
+                <th scope="row">{m.name}</th>
+                <td><div className="track"><i style={{ width: `${(m.sent / most) * 100}%` }} /><i className="waits" style={{ width: `${(m.waits / most) * 100}%` }} /></div></td>
+                <td className="num">{formatKg(m.sent, 0)}</td>
+                <td className="num">{formatKg(m.waits, 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Collected each month</h2>
+        <table>
+          <thead><tr><th>Month</th><th><span className="sr">Share</span></th><th className="num">Collected, kg</th></tr></thead>
+          <tbody>
+            {months.map(({ month, grams }) => (
+              <tr key={month}>
+                <th scope="row">{showMonth(month, 'short')}</th>
+                <td><div className="track"><i style={{ width: `${(grams / peak) * 100}%` }} /></div></td>
+                <td className="num">{formatKg(grams, 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </div>
   )
 }

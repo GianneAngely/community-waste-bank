@@ -10,7 +10,6 @@ export interface Piece {
   middle: number
   /** Moves everything to `time` seconds after the start. Returns false once it has come to rest. */
   step: (time: number) => boolean
-  anchors?: T.Vector3[]
 }
 export interface Look {
   backdrop: T.Material
@@ -28,7 +27,14 @@ export interface Frame { x: number; y: number; height: number }
 
 const STILL = 72
 
-export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, frame: Frame, onPlace: (spots: [number, number][]) => void, calm: boolean) {
+export interface Stage {
+  /** Starts the piece's movement from its beginning. */
+  play: () => void
+  /** Frees everything. Given a number of light positions, it first hands back a picture of the piece at rest. */
+  close: (lights?: number) => HTMLCanvasElement | undefined
+}
+
+export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, frame: Frame, calm: boolean, onReady: () => void): Stage {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true })
   const width = canvas.clientWidth, height = canvas.clientHeight, small = width < 700
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -37,8 +43,8 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const scene = new T.Scene()
-  const camera = new T.PerspectiveCamera(22, width / height, 1, 200)
-  const distance = (piece.tall * height) / frame.height / (2 * Math.tan((11 * Math.PI) / 180))
+  // The camera never moves closer, it only zooms, so the object keeps one shape on every screen.
+  const distance = piece.tall * 2.75, camera = new T.PerspectiveCamera(2 * Math.atan((piece.tall * height) / frame.height / 2 / distance) * 180 / Math.PI, width / height, 1, 200)
   camera.setViewOffset(width, height, width / 2 - frame.x, height / 2 - frame.y, width, height)
 
   const room = new T.Scene()
@@ -80,8 +86,10 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
   scene.add(wall, piece.object)
 
   const size = renderer.getDrawingBufferSize(new T.Vector2())
-  const target = (samples: number) => new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples, depthBuffer: samples > 0 })
-  const shot = target(small ? 2 : 4), moving = target(0), still = target(0)
+  // A very large screen is drawn a little smaller while things move, and in full once they are still.
+  const pixels = size.x * size.y, part = Math.min(1, Math.sqrt(2.4e6 / pixels))
+  const target = (samples: number, part = 1) => new T.WebGLRenderTarget(Math.round(size.x * part), Math.round(size.y * part), { type: T.HalfFloatType, samples, depthBuffer: samples > 0 })
+  const shot = target(small ? 2 : 4), quick = target(small ? 2 : 4, part), moving = target(0, part), still = target(0)
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2)), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   quad.frustumCulled = false
   const vertexShader = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }'
@@ -109,11 +117,6 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
     camera.lookAt(0, piece.middle, 0)
     camera.updateMatrixWorld()
   }
-  const place = () => onPlace((piece.anchors ?? []).map((at) => {
-    const p = at.clone().applyMatrix4(piece.object.matrixWorld).project(camera)
-    return [(p.x + 1) / 2 * width, (1 - p.y) / 2 * height]
-  }))
-
   // Spreads n points evenly over a square.
   const spread = (n: number) => [(n * 0.754877666 + 0.5) % 1, (n * 0.569840291 + 0.5) % 1]
   const from = new T.Vector3(...look.key.from), across = new T.Vector3(0, 1, 0).cross(from).normalize(), up = from.clone().cross(across).normalize()
@@ -126,8 +129,10 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
     const a = r * Math.PI * 2, low = Math.sqrt(s * 0.94)
     dome.position.set(Math.cos(a) * low, Math.sqrt(1 - low * low), Math.sin(a) * low).multiplyScalar(26).add(dome.target.position)
     camera.setViewOffset(width, height, width / 2 - frame.x + (u - 0.5) / renderer.getPixelRatio(), height / 2 - frame.y + (v - 0.5) / renderer.getPixelRatio(), width, height)
-    renderer.setRenderTarget(shot)
+    const raw = into === moving ? quick : shot
+    renderer.setRenderTarget(raw)
     renderer.render(scene, camera)
+    add.uniforms.map.value = raw.texture
     add.uniforms.part.value = 1 / count
     quad.material = add
     renderer.autoClear = false
@@ -142,23 +147,22 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
     renderer.render(quad, flat)
   }
 
-  let some = small ? 2 : 4, before = 0, slow = 0
+  let some = small || pixels > 2e6 ? 2 : 4, before = 0, slow = 0, shown = false, fade = 340
   let ticket = 0, began = 0, resting = false, taken = 0, closed = false
   const tick = (now: number) => {
     ticket = 0
     if (closed) return
-    began ||= now
+    if (shown) began ||= now + fade // the movement waits until this picture has replaced the finished one
     // A slower device gets fewer light positions while things move, so the movement stays smooth.
-    if (!taken && now - before < 200 && some > 1) { slow = now - before > 22 ? slow + 1 : Math.max(0, slow - 1); if (slow > 5) { some--; slow = 0 } }
+    if (!taken && now - before < 200 && some > 1) { slow = now - before > 22 ? slow + 1 : Math.max(0, slow - 1); if (slow > 3) { some--; slow = 0 } }
     before = now
-    if (!resting) resting = !piece.step(calm ? 1e6 : (now - began) / 1000)
+    if (!resting) resting = !piece.step(calm ? 1e6 : (began ? Math.max(0, now - began) / 1000 : 0))
     view.turn += (view.wantTurn - view.turn) * 0.09
     view.lift += (view.wantLift - view.lift) * 0.09
     const gliding = Math.abs(view.wantTurn - view.turn) + Math.abs(view.wantLift - view.lift) > 0.0006
     if (!resting || gliding || !taken) {
       aim()
       for (let i = 1; i <= some; i++) expose(i, moving, i)
-      place()
       present(0)
       taken = resting && !gliding ? 1 : 0
       if (taken) expose(1, still, 1)
@@ -166,6 +170,13 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
       const each = calm ? STILL : small ? 2 : 4
       for (let i = 0; i < each && taken < STILL; i++) expose(++taken, still, taken)
       present(T.MathUtils.smoothstep(taken, 8, 56))
+    }
+    if (!shown) {
+      shown = true
+      onReady()
+      // Prepare what is still hidden now, so it does not cause a hitch when it first appears.
+      renderer.setRenderTarget(shot)
+      void renderer.compileAsync(scene, camera)
     }
     if (!resting || gliding || taken < STILL) wake()
   }
@@ -180,22 +191,36 @@ export function openStage(canvas: HTMLCanvasElement, look: Look, piece: Piece, f
   addEventListener('pointermove', follow)
   wake()
 
-  return () => {
-    closed = true
-    cancelAnimationFrame(ticket)
-    removeEventListener('pointermove', follow)
-    scene.traverse((node) => {
-      const mesh = node as T.Mesh
-      if (!mesh.isMesh) return
-      mesh.geometry.dispose()
-      for (const material of [mesh.material].flat()) {
-        for (const value of Object.values(material)) if (value instanceof T.Texture) value.dispose()
-        material.dispose()
+  return {
+    play() { began = 0; fade = 0; resting = false; taken = 0; wake() },
+    close(lights = 0) {
+      let last: HTMLCanvasElement | undefined
+      if (lights) {
+        piece.step(1e6)
+        view.turn = view.lift = 0
+        aim()
+        for (let i = 1; i <= lights; i++) expose(i, still, i)
+        present(1)
+        last = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height })
+        last.getContext('2d')!.drawImage(canvas, 0, 0)
       }
-    })
-    for (const t of [shot, moving, still]) t.dispose()
-    pmrem.dispose()
-    renderer.dispose()
-    renderer.forceContextLoss()
+      closed = true
+      cancelAnimationFrame(ticket)
+      removeEventListener('pointermove', follow)
+      scene.traverse((node) => {
+        const mesh = node as T.Mesh
+        if (!mesh.isMesh) return
+        mesh.geometry.dispose()
+        for (const material of [mesh.material].flat()) {
+          for (const value of Object.values(material)) if (value instanceof T.Texture) value.dispose()
+          material.dispose()
+        }
+      })
+      for (const t of [shot, quick, moving, still]) t.dispose()
+      pmrem.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+      return last
+    },
   }
 }

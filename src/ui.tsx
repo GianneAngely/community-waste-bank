@@ -58,18 +58,3 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     </dialog>
   )
 }
-
-export function Swatch({ color }: { color: string }) {
-  return <i className="swatch" style={{ background: color }} aria-hidden="true" />
-}
-
-/** Foil stamp on every passbook: a scale over a stack of blocks. */
-export function Emblem() {
-  return (
-    <svg className="emblem" viewBox="0 0 120 120" aria-hidden="true">
-      <circle cx="60" cy="60" r="57" /><circle cx="60" cy="60" r="51" />
-      <path d="M36 50a24 24 0 0 1 48 0zM60 50l10-15M60 26v5M42 32l3 4M78 32l-3 4" />
-      <path className="solid" d="M51 56h18v10H51zM40 69h18v10H40zM62 69h18v10H62zM29 82h18v10H29zM51 82h18v10H51zM73 82h18v10H73z" />
-    </svg>
-  )
-}

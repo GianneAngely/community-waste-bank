@@ -4,7 +4,7 @@ A waste bank works like a savings account for recyclables. Households bring sort
 
 This app replaces the paper ledger behind that. It runs in a browser, works without internet, needs no account or server, and keeps the book on the device.
 
-![The overview, with one block for every 5 kg of material](docs/overview.png)
+![The overview: a dial scale whose black hand shows the kilograms sent to recyclers, and whose red hand also counts what is still stored](docs/overview.png)
 
 ## The waste problem
 
@@ -23,7 +23,7 @@ Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/perm
 
 ![Weighing in a household](docs/weigh-in.png)
 
-![A household passbook, with one entry crossed out and stamped void](docs/passbook.png)
+![A household passbook, with one entry crossed out and marked void](docs/passbook.png)
 
 ## Try it
 
@@ -48,6 +48,7 @@ npm run preview  # serve that build, then stop the server to see it work offline
 |---|---|
 | `src/core` | The ledger in plain TypeScript with no browser code: balances, stock, reports, CSV, backup |
 | `src/views` | One file per screen, in React |
+| `src/studio` | The scale, drawn with three.js. Every shape and surface is made in code, with no models or textures. Without WebGL the pages still work as text |
 | `src/store.ts` | Saves to IndexedDB and keeps open tabs in step |
 
 Three decisions shape the code:
@@ -55,6 +56,8 @@ Three decisions shape the code:
 1. **Whole numbers only.** Weight is stored in grams and money in the smallest unit of the currency, so balances never drift from rounding.
 2. **One rule guards the book.** `findProblem` replays every entry in date order and stops at the first negative savings balance or the first kilogram sold that was never stored. Deposits, withdrawals, pickups, corrections and restored backups all pass through it.
 3. **Saved means saved.** The screen confirms an entry only after the device has written it.
+
+The pictures shown while the 3D loads are made by `node tools/stills.mjs`, and the folds of the sack by `tools/drape-sack.ts`. Run them again only after changing the scale.
 
 ## Measuring whether it works
 
@@ -79,4 +82,4 @@ Test it on a weighing day with one neighbourhood waste bank in Bali, add Indones
 
 ## License
 
-MIT
+MIT. Built with [React](https://react.dev), [three.js](https://threejs.org) and [idb](https://github.com/jakearchibald/idb), and set in [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License).
