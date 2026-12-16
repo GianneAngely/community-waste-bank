@@ -22,7 +22,7 @@ interface Props {
   view?: View
   motion: Motion
   /** The movement plays again each time this changes. */
-  turn?: number
+  turn?: number | string
 }
 
 /** The scale in its studio. A finished picture is there from the start and the live one fades in over it. */
@@ -31,7 +31,7 @@ export function Scene({ still, view = 'front', motion, turn = 0 }: Props) {
   const latest = useRef(motion)
   latest.current = motion
   const open = useRef<{ stage: Stage; scale: Scale } | undefined>(undefined)
-  const played = useRef(-1)
+  const played = useRef<number | string>(-1)
   const [state, setState] = useState<'waiting' | 'ready' | 'flat'>('waiting')
   const { width, height } = useScreen()
 
@@ -49,7 +49,7 @@ export function Scene({ still, view = 'front', motion, turn = 0 }: Props) {
         const frame = { x: slot.left + slot.width / 2 - area.left, y: slot.top + slot.height / 2 - area.top, height: slot.height }
         const scale = buildScale(), now = latest.current
         // A new window size needs a new picture, but not the same movement again.
-        scale.show(played.current === turn ? { ...now, sack: now.sack === 'leave' || now.sack === 'empty' ? 'empty' : 'rest' } : now)
+        scale.show(played.current === turn ? { ...now, sack: now.sack === 'live' || now.sack === 'empty' ? now.sack : 'rest' } : now)
         played.current = turn
         const stage = openStage(canvas, scaleLook(view), scale, frame, calm(), () => setState('ready'))
         open.current = { stage, scale }
@@ -59,7 +59,6 @@ export function Scene({ still, view = 'front', motion, turn = 0 }: Props) {
         if (left) return
         setState('flat')
         latest.current.onCount?.(latest.current.black[1])
-        latest.current.onLand?.()
       })
     return () => {
       left = true
@@ -72,7 +71,7 @@ export function Scene({ still, view = 'front', motion, turn = 0 }: Props) {
   }, [width, height, still, view])
 
   useEffect(() => {
-    if (state === 'flat') { latest.current.onCount?.(latest.current.black[1]); latest.current.onLand?.() }
+    if (state === 'flat') latest.current.onCount?.(latest.current.black[1])
     if (!open.current || played.current === turn) return
     played.current = turn
     open.current.scale.show(latest.current)

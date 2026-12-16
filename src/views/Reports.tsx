@@ -3,10 +3,13 @@ import { reportCsv } from '../core/csv'
 import { active, stock } from '../core/ledger'
 import { formatKg } from '../core/money'
 import { monthsEnding, periodReport } from '../core/reports'
+import { Icon } from '../Icon'
+import { Bar } from '../shell'
 import { download, showDate, showMonth, today, useApp } from '../ui'
 
 export function Reports() {
   const { book, money } = useApp()
+  const [part, setPart] = useState<'figures' | 'print'>('figures')
   const [length, setLength] = useState<1 | 6>(1)
   const [month, setMonth] = useState(today().slice(0, 7))
   const months = monthsEnding(month, length)
@@ -18,25 +21,26 @@ export function Reports() {
 
   return (
     <>
-      <header className="band no-print"><h1>Reports</h1></header>
+      <Bar title="Reports" back="#/more" />
       <div className="page">
-      <Glance />
-      <div className="report-tools no-print">
-        <h2>Report to print</h2>
-        <label>Covers
-          <select value={length} onChange={(e) => setLength(Number(e.target.value) as 1 | 6)}>
-            <option value={1}>One month</option>
-            <option value={6}>Six months</option>
-          </select>
-        </label>
-        <label>{length === 1 ? 'Month' : 'Ending in'}
-          <input type="month" value={month} max={today().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-        </label>
-        <button className="primary" onClick={() => print()}>Print report</button>
-        <button onClick={() => download(`waste-bank-${months[0]}-to-${month}.csv`, reportCsv(book, months, each), 'text/csv')}>Download CSV</button>
-      </div>
+      <Segments label="Part of the reports" value={part} onChange={setPart} options={[['figures', 'So far'], ['print', 'To print']]} />
+      {part === 'figures' && <Glance />}
+      {part === 'print' && (
+        <div className="report-tools no-print">
+          <Segments label="Period" value={length} onChange={setLength} options={[[1, 'One month'], [6, 'Six months']]} />
+          <div className="stepper">
+            <button className="icon-button" aria-label="Earlier" onClick={() => setMonth(monthsEnding(month, 2)[0])}><Icon name="previous" /></button>
+            <span aria-live="polite">{length === 6 && <small>Ending in </small>}{showMonth(month)}</span>
+            <button className="icon-button" aria-label="Later" disabled={month >= today().slice(0, 7)} onClick={() => setMonth(next(month))}><Icon name="next" /></button>
+          </div>
+          <div className="actions">
+            <button className="primary" onClick={() => print()}><Icon name="print" />Print</button>
+            <button onClick={() => download(`waste-bank-${months[0]}-to-${month}.csv`, reportCsv(book, months, each), 'text/csv')}><Icon name="save" />CSV</button>
+          </div>
+        </div>
+      )}
 
-      <article className="sheet">
+      <article className={part === 'print' ? 'sheet' : 'sheet print-only'}>
         <header>
           <p>{book.settings.community || 'Community Waste Bank'}{book.settings.isSample && ', sample data'}</p>
           <h2>{title}</h2>
@@ -106,6 +110,20 @@ export function Reports() {
   )
 }
 
+const next = (month: string) => {
+  const [year, number] = month.split('-').map(Number)
+  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`
+}
+
+function Segments<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+  return (
+    <fieldset className="segments no-print">
+      <legend className="sr">{label}</legend>
+      {options.map(([id, text]) => <label key={id}><input type="radio" name={label} checked={id === value} onChange={() => onChange(id)} />{text}</label>)}
+    </fieldset>
+  )
+}
+
 /** Where all material went so far, and how the last six months compare. */
 function Glance() {
   const { book } = useApp()
@@ -113,7 +131,7 @@ function Glance() {
   for (const entry of active(book.entries))
     if (entry.kind === 'sale') for (const line of entry.lines) sent.set(line.materialId, (sent.get(line.materialId) ?? 0) + line.grams)
   const rows = book.materials.map((m) => ({ ...m, sent: sent.get(m.id) ?? 0, waits: stored.get(m.id) ?? 0 })).filter((m) => m.sent + m.waits)
-  if (!rows.length) return null
+  if (!rows.length) return <div className="empty no-print"><Icon name="reports" /><p>Nothing has been weighed yet. The figures appear after the first deposit.</p></div>
   const months = monthsEnding(today().slice(0, 7), 6).map((month) => ({ month, grams: periodReport(book, month).collectedTotal }))
   const most = Math.max(...rows.map((m) => m.sent + m.waits)), peak = Math.max(...months.map((m) => m.grams), 1)
   return (

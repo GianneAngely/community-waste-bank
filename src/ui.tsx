@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext } from 'react'
 import type { Problem } from './core/ledger'
 import { formatKg, formatMoney } from './core/money'
 import type { Book } from './core/types'
@@ -46,15 +46,4 @@ export function explain(problem: Problem, book: Book): string {
   }
   const material = book.materials.find((m) => m.id === problem.materialId)
   return `${material?.name} would be ${formatKg(problem.short)} kg short on ${showDate(problem.date)}. Nothing was saved.`
-}
-
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
-  return (
-    <dialog ref={ref} onClose={onClose} aria-label={title}>
-      <h2>{title}</h2>
-      {children}
-    </dialog>
-  )
 }

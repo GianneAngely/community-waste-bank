@@ -2,7 +2,7 @@
 
 A waste bank works like a savings account for recyclables. Households bring sorted material, it is weighed, and its value is credited to their savings. The material then goes to a recycler.
 
-This app replaces the paper ledger behind that. It runs in a browser, works without internet, needs no account or server, and keeps the book on the device.
+This app replaces the paper ledger behind that. It opens in a browser or installs on a phone or computer, works without internet, needs no account or server, and keeps the book on the device.
 
 ![The overview: a dial scale whose black hand shows the kilograms sent to recyclers, and whose red hand also counts what is still stored](docs/overview.png)
 
@@ -14,7 +14,7 @@ Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/perm
 
 ## What it does
 
-- **Weigh in.** Pick a household, weigh each material, save. The credit uses the price of that day, so later price changes never alter old savings.
+- **Weigh in.** Pick a household and a material, enter the weight on the number pad, add it to the list, save. The scale follows the weight as it is typed. The credit uses the price of that day, so later price changes never alter old savings.
 - **Passbooks.** Every household has a running record of deposits and withdrawals that can be printed.
 - **Pickups.** Material counts as sent to recyclers only after a pickup is recorded. Until then it is shown as stored. A deposit alone does not prove that anything was recycled.
 - **Reports.** One month or six months on a single A4 page, or as CSV: weight by material, participation and money.
@@ -34,7 +34,9 @@ npm install
 npm run dev
 ```
 
-Choose **Try it with sample data** for 40 invented households and six months of entries. The app labels this data as a sample on every page and every printout.
+Choose **Try it with sample data** for 40 invented households and six months of entries. Every screen carries a **Sample data** label, and so does every printout. Tap the label to start your own book.
+
+On a phone, the five tabs at the bottom are Overview, Passbooks, Weigh in, Pickups and More, with Reports and Settings under More. On a computer the same places are in a sidebar. Where the browser allows it, **Install this app** is under More, or in Settings on a computer.
 
 ```sh
 npm test         # ledger, reports, export and backup rules
@@ -48,6 +50,7 @@ npm run preview  # serve that build, then stop the server to see it work offline
 |---|---|
 | `src/core` | The ledger in plain TypeScript with no browser code: balances, stock, reports, CSV, backup |
 | `src/views` | One file per screen, in React |
+| `src/shell.tsx` | What the screens share: tabs, app bar, sheets, and the back button |
 | `src/studio` | The scale, drawn with three.js. Every shape and surface is made in code, with no models or textures. Without WebGL the pages still work as text |
 | `src/store.ts` | Saves to IndexedDB and keeps open tabs in step |
 

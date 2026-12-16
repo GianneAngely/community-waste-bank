@@ -92,17 +92,15 @@ function sack() {
 }
 
 export interface Motion {
-  /** What happens to the sack: it is already there, it drops in, it makes way for a new one, it leaves, or the pan is empty. */
-  sack: 'rest' | 'drop' | 'swap' | 'leave' | 'empty'
+  /** What happens to the sack: it is already there, it drops in, it makes way for a new one, or the pan is empty.
+   *  When live, it follows the weight being typed: a sack for any weight, none for zero. */
+  sack: 'rest' | 'drop' | 'swap' | 'empty' | 'live'
   /** Grams under each hand, before and after. */
   black: [number, number]
   red?: [number, number]
   max: number
   material?: string
-  /** Weighing is quick: the hand falls back to zero between two sacks, and nothing waits. */
-  quick?: boolean
   onCount?: (grams: number) => void
-  onLand?: () => void
 }
 export interface Scale extends Piece { show: (motion: Motion) => void }
 
@@ -165,10 +163,10 @@ export function buildScale(): Scale {
   put(sack(), woven(), load).rotation.y = 0.6
   fillings(put).forEach((group, name) => { group.name = name; load.add(group) })
 
-  const START = 0.15
-  let max = 1_000_000, now: Motion = { sack: 'empty', black: [0, 0], max }, inside = '', landed = false, told = -1, black = 0
+  const START = 0.15, LIFT = 0.42, FALL = 0.62
+  let max = 1_000_000, now: Motion = { sack: 'empty', black: [0, 0], max }, inside = '', told = -1
   const turn = (grams: number) => -(grams / max) * Math.PI * 2
-  const ring = (t: number) => t <= 0 ? 0 : 1 - Math.exp(-(now.quick ? 2.6 : 1.75) * t) * Math.cos(t * (now.quick ? 8 : 6.2))
+  const ring = (t: number) => t <= 0 ? 0 : 1 - Math.exp(-1.75 * t) * Math.cos(t * 6.2)
   const dress = (material = 'pet') => {
     if (inside === material) return
     inside = material
@@ -181,35 +179,79 @@ export function buildScale(): Scale {
     cardMat.map?.dispose()
     cardMat.map = face(max)
   }
+  const place = (high: number, since: number) => {
+    const squash = since > 0 ? Math.exp(-5 * since) * Math.cos(since * 17) * 0.09 : 0
+    load.visible = high < 1
+    load.position.y = 4.43 + high * 6.5
+    load.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5)
+  }
+
+  // Live weighing keeps its own state, because the next digit can come while the last one is still moving.
+  const live = { clock: 0, high: 1, speed: 0, spin: 0, since: -1, sink: 0 }
+  const follow = (clock: number) => {
+    const wanted = now.black[1] > 0, material = now.material ?? 'pet', skip = clock > 1e5
+    const aim = wanted ? turn(now.black[1]) : 0
+    if (skip) {
+      if (wanted) dress(material)
+      Object.assign(live, { high: wanted ? 0 : 1, speed: 0, spin: 0, since: 9, sink: wanted ? 1 : 0 })
+      dark.rotation.z = aim
+    }
+    let left = skip ? 0 : Math.min(0.1, Math.max(0, clock - live.clock))
+    live.clock = clock
+    for (; left > 0; left -= 1 / 240) {
+      const dt = Math.min(left, 1 / 240)
+      if (wanted && live.high >= 1) dress(material)
+      if (wanted && inside === material) {
+        if (live.high > 0) {
+          live.speed = Math.min(0, live.speed) - 13 * dt
+          live.high = Math.max(0, live.high + live.speed * dt)
+          if (!live.high) { live.speed = 0; live.since = 0 }
+        }
+      } else if (live.high < 1) {
+        live.speed = Math.max(0, live.speed) + 50 * dt
+        live.high = Math.min(1, live.high + live.speed * dt)
+        live.since = -1
+        if (live.high >= 1) live.speed = 0
+      }
+      const on = wanted && !live.high
+      if (on) live.since += dt
+      live.spin += (70 * ((on ? aim : 0) - dark.rotation.z) - 5.6 * live.spin) * dt
+      dark.rotation.z += live.spin * dt
+      live.sink += ((on ? 1 : 0) - live.sink) * Math.min(1, 18 * dt)
+    }
+    place(live.high, live.since)
+    top.position.y = -0.13 * live.sink
+    const there = wanted ? live.high === 0 && live.since > 1.2 && inside === material : live.high === 1
+    return !there || Math.abs(live.spin) > 0.002 || Math.abs(dark.rotation.z - aim) > 0.001
+  }
+
   return {
     object, tall: 8.75, middle: 3.98,
     show(motion) {
-      now = motion; landed = false; told = -1; black = dark.rotation.z
+      now = motion; told = -1; live.clock = 0
       red.visible = !!motion.red
-      if (motion.sack !== 'swap' && motion.sack !== 'leave') { dress(motion.material); setDial(motion.max) }
+      if (motion.sack !== 'swap') setDial(motion.max)
+      if (motion.sack !== 'swap' && motion.sack !== 'live') dress(motion.material)
     },
     step(clock) {
-      const { sack: move, quick } = now
-      const LIFT = move === 'swap' || move === 'leave' ? (quick ? 0.2 : 0.42) : 0, WAIT = move === 'drop' && !quick ? START : 0, FALL = quick ? 0.4 : 0.62
-      const still = move === 'rest' || move === 'empty', t = still ? 1e6 : clock, since = move === 'leave' ? -1 : t - LIFT - WAIT - FALL
-      const up = Math.min(1, t / (LIFT || 1)), lifting = LIFT > 0 && t < LIFT
+      const { sack: move } = now
+      if (move === 'live') return follow(clock)
+      const lift = move === 'swap' ? LIFT : 0, wait = move === 'drop' ? START : 0
+      const still = move === 'rest' || move === 'empty', t = still ? 1e6 : clock, since = t - lift - wait - FALL
+      const up = Math.min(1, t / (lift || 1)), lifting = t < lift
       if (!lifting) { dress(now.material); setDial(now.max) }
-      const high = lifting ? up * up : move === 'leave' ? 1 : since >= 0 ? 0 : 1 - Math.max(0, (t - LIFT - WAIT) / FALL) ** 2
-      const after = ring(since), squash = since > 0 ? Math.exp(-5 * since) * Math.cos(since * 17) * 0.09 : 0
-      load.visible = move !== 'empty' && high < 1
-      load.position.y = 4.43 + high * 6.5
-      load.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5)
+      const after = ring(since)
+      place(move === 'empty' ? 1 : lifting ? up * up : since >= 0 ? 0 : 1 - Math.max(0, (t - lift - wait) / FALL) ** 2, since)
       top.position.y = move === 'empty' ? 0 : lifting ? -0.13 * (1 - up) : -0.13 * after
       const reading = ([from, to]: [number, number]) => turn(from + (to - from) * (still ? 1 : after))
-      dark.rotation.z = quick && since < 0 ? black * Math.max(0, 1 - t / (LIFT || 0.2)) ** 2 : move === 'empty' ? turn(now.black[1]) : reading(now.black)
-      if (now.red) red.rotation.z = move === 'empty' ? turn(now.red[1]) : reading(now.red)
-      if (since >= 0 && !landed) { landed = true; now.onLand?.() }
+      dark.rotation.z = reading(now.black)
+      if (now.red) red.rotation.z = reading(now.red)
       if (now.onCount) {
-        const [from, to] = quick ? [0, now.black[1]] : now.black, unit = quick ? 100 : 1000, part = since > 2.2 ? 1 : since < 0 ? 0 : since < 0.3 ? Math.max(0, after) : 1 - Math.exp(-3.2 * since)
-        const shown = part === 1 ? to : Math.round((from + (to - from) * Math.min(1, part)) / unit) * unit
+        const [from, to] = now.black, part = since > 2.2 ? 1 : since < 0 ? 0 : since < 0.3 ? Math.max(0, after) : 1 - Math.exp(-3.2 * since)
+        const shown = part === 1 ? to : Math.round((from + (to - from) * Math.min(1, part)) / 1000) * 1000
         if (shown !== told) now.onCount((told = shown))
       }
-      return move === 'leave' ? t < LIFT + 0.1 : since < (quick ? 2.4 : 3.2)
+      return since < 3.2
     },
   }
 }
