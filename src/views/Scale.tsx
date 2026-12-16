@@ -33,7 +33,7 @@ export function Scale({ grams, color }: { grams: number; color: string }) {
       <text x="120" y="172" className="reading">{formatKg(grams)}</text>
       <text x="120" y="190" className="unit">kg</text>
       <g className="needle" style={{ transform: `rotate(${angle - SWEEP / 2}deg)` }}>
-        <path d="M117 138 119 34h2l2 104z" />
+        <path d="M116 140 119 62h2l3 78z" />
       </g>
       <circle cx="120" cy="120" r="9" style={{ fill: color }} className="hub" />
     </svg>

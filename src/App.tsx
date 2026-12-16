@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatMoney } from './core/money'
-import { emptyBook, sampleBook } from './core/sample'
+import { emptyBook, sampleBook, STARTER_MATERIALS } from './core/sample'
 import { useBook } from './store'
-import { AppContext, today } from './ui'
+import { AppContext, Emblem, today } from './ui'
+import { Block } from './views/Material'
 import { Overview } from './views/Overview'
 import { Passbooks } from './views/Passbooks'
 import { Pickup } from './views/Pickup'
@@ -97,16 +98,29 @@ export function App() {
 
 function Welcome({ onSample, onEmpty }: { onSample: () => void; onEmpty: () => void }) {
   return (
-    <main className="welcome">
-      <h1>A savings account for recyclables</h1>
-      <p>
-        At a community waste bank, households bring sorted recyclables to be weighed. The value goes into their savings,
-        and the material goes to a recycler. This app replaces the paper ledger behind it.
-      </p>
-      <p>It works without internet, and the book stays on this device.</p>
-      <div className="actions">
-        <button className="primary" onClick={onSample}>Try it with sample data</button>
-        <button onClick={onEmpty}>Start an empty book</button>
+    <main className="welcome front">
+      <div>
+        <h1>A savings account for recyclables</h1>
+        <p>
+          At a community waste bank, households bring sorted recyclables to be weighed. The value goes into their savings,
+          and the material goes to a recycler. This app replaces the paper ledger behind it.
+        </p>
+        <p>It works without internet, and the book stays on this device.</p>
+        <div className="actions">
+          <button className="primary" onClick={onSample}>Try it with sample data</button>
+          <button onClick={onEmpty}>Start an empty book</button>
+        </div>
+      </div>
+      <div className="display" aria-hidden="true">
+        <div className="cover">
+          <p className="plate">No. 0000</p>
+          <Emblem />
+          <p className="title">Passbook</p>
+          <p className="bank">Community Waste Bank</p>
+        </div>
+        <div className="heap">
+          {[0, 1].flatMap((row) => STARTER_MATERIALS.map(({ id, color }) => <Block key={id + row} id={id} color={color} />))}
+        </div>
       </div>
     </main>
   )

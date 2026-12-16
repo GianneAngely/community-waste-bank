@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { addEntry, balances, depositValue, lineValue } from '../core/ledger'
 import { formatKg, parseKg } from '../core/money'
 import type { Deposit, DepositLine } from '../core/types'
-import { explain, newId, showDate, Swatch, today, useApp } from '../ui'
+import { explain, newId, showDate, today, useApp } from '../ui'
+import { Block, Pan } from './Material'
 import { Scale } from './Scale'
 
 export function WeighIn({ householdId }: { householdId?: string }) {
@@ -41,7 +42,7 @@ export function WeighIn({ householdId }: { householdId?: string }) {
         <ul>
           {receipt.deposit.lines.map((line, i) => (
             <li key={i}>
-              <Swatch color={nameOf(line.materialId).color} /> {nameOf(line.materialId).name}
+              <Block id={line.materialId} color={nameOf(line.materialId).color} /> {nameOf(line.materialId).name}
               <span className="num">{formatKg(line.grams)} kg</span>
               <span className="num">{money(lineValue(line))}</span>
             </li>
@@ -90,30 +91,34 @@ export function WeighIn({ householdId }: { householdId?: string }) {
 
   return (
     <div className="weigh">
-      <section className="bench">
-        <Scale grams={grams ?? 0} color={material?.color ?? '#10223f'} />
-        <form onSubmit={add}>
-          <fieldset className="sacks">
-            <legend>What is on the scale?</legend>
-            {materials.map((m) => (
-              <label key={m.id} style={{ '--sack': m.color } as React.CSSProperties}>
-                <input type="radio" name="material" checked={m.id === materialId}
-                  onChange={() => { setMaterialId(m.id); weightInput.current?.focus() }} />
-                <strong>{m.name}</strong>
-                <span>{m.pricePerKg ? `${money(m.pricePerKg)} per kg` : 'No price yet'}</span>
-              </label>
-            ))}
-          </fieldset>
-          <div className="weight-row">
-            <label>
-              Weight in kg
-              <input ref={weightInput} className="weight" inputMode="decimal" autoComplete="off" placeholder="0.0"
-                value={weight} onChange={(e) => setWeight(e.target.value)} />
+      <form className="bench" onSubmit={add}>
+        <fieldset className="sacks">
+          <legend>What is on the scale?</legend>
+          {materials.map((m) => (
+            <label key={m.id}>
+              <input type="radio" name="material" checked={m.id === materialId}
+                onChange={() => { setMaterialId(m.id); weightInput.current?.focus() }} />
+              <Block id={m.id} color={m.color} />
+              <strong>{m.name}</strong>
+              <span>{m.pricePerKg ? `${money(m.pricePerKg)} per kg` : 'No price yet'}</span>
             </label>
-            <button type="submit">Add to list</button>
+          ))}
+        </fieldset>
+        <div className="machine">
+          <Pan id={materialId} color={material?.color ?? '#4c5c76'} />
+          <div className="body">
+            <Scale grams={grams ?? 0} color={material?.color ?? '#10223f'} />
+            <div className="weight-row">
+              <label>
+                Weight in kg
+                <input ref={weightInput} className="weight" inputMode="decimal" autoComplete="off" placeholder="0.0"
+                  value={weight} onChange={(e) => setWeight(e.target.value)} />
+              </label>
+              <button type="submit">Add to list</button>
+            </div>
           </div>
-        </form>
-      </section>
+        </div>
+      </form>
 
       <section className="slip">
         <h1>Weigh in</h1>
@@ -128,19 +133,18 @@ export function WeighIn({ householdId }: { householdId?: string }) {
           Date
           <input type="date" value={date} max={today()} required onChange={(e) => setDate(e.target.value || today())} />
         </label>
-        {lines.length ? (
-          <ul>
-            {lines.map((line, i) => (
-              <li key={i}>
-                <Swatch color={nameOf(line.materialId).color} /> {nameOf(line.materialId).name}
-                <span className="num">{formatKg(line.grams)} kg</span>
-                <span className="num">{money(lineValue(line))}</span>
-                <button type="button" className="quiet" onClick={() => setLines(lines.filter((_, at) => at !== i))}
-                  aria-label={`Remove ${nameOf(line.materialId).name}, ${formatKg(line.grams)} kg`}>Remove</button>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="hint">Weigh one material at a time. Each one you add is listed here.</p>}
+        <ul>
+          {lines.map((line, i) => (
+            <li key={i}>
+              <Block id={line.materialId} color={nameOf(line.materialId).color} />
+              <span><strong>{nameOf(line.materialId).name}</strong> {formatKg(line.grams)} kg</span>
+              <span className="num">{money(lineValue(line))}</span>
+              <button type="button" className="quiet" onClick={() => setLines(lines.filter((_, at) => at !== i))}
+                aria-label={`Remove ${nameOf(line.materialId).name}, ${formatKg(line.grams)} kg`}>Remove</button>
+            </li>
+          ))}
+          {!lines.length && <li className="hint">Weigh one material at a time. Each one you add is listed here.</li>}
+        </ul>
         <p className="balance">Credit for {showDate(date)} <b>{money(total)}</b></p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary wide" onClick={submit} disabled={!lines.length || saving}>Save deposit</button>

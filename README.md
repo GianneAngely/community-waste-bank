@@ -23,6 +23,8 @@ Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/perm
 
 ![Weighing in a household](docs/weigh-in.png)
 
+![A household passbook, with one entry crossed out and stamped void](docs/passbook.png)
+
 ## Try it
 
 Open the [live demo](https://gianneangely.github.io/community-waste-bank/), or run it yourself:
