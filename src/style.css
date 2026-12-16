@@ -214,7 +214,7 @@ button.chip::after { content: ''; position: absolute; inset: -0.45rem 0; }
 .weigh > :not(.scene, .bar, dialog) { position: relative; z-index: 1; margin-inline: var(--edge); }
 .weigh .slot { left: 44%; right: -3%; top: calc(var(--bar) + 3.75rem); bottom: calc(var(--bottom) + 4 * var(--keys) + 16.4rem); }
 .whom { display: flex; gap: 0.5rem; }
-.whom .field { flex: 1; min-width: 0; justify-content: space-between; padding-inline: 1rem 0.6rem; border: 0; background: var(--paper); font-weight: 400; }
+.whom .field { flex: 1; min-width: 0; justify-content: space-between; gap: 0.25rem; padding-inline: 0.9rem 0.4rem; border: 0; background: var(--paper); font-weight: 400; }
 .whom .field > span:not(.sr) { min-width: 0; overflow: hidden; text-align: left; line-height: 1.2; white-space: nowrap; }
 .whom .field small { font-size: 0.875rem; }
 .whom .field:active { background: #f0e4cd; }
@@ -355,6 +355,7 @@ main > .page, main > .hero, .list { animation: rise 180ms ease-out; }
   .whom .date { width: 8rem; font-size: 0.9375rem; padding-inline: 0.5rem; }
 }
 
+@media (max-width: 385px) { .whom .field > span:not(.sr) { white-space: normal; } }
 @media (max-width: 370px) { .tiles span { font-size: 0.8125rem; } }
 
 /* The shortest phones: the materials become one row, and the scale makes room for the pad. */
