@@ -1,0 +1,75 @@
+/* Overview: one object in a photo studio, one number, one thing to do. */
+.studio, .bar { --ground: #e8960c; --ink: #24130a; --go: #a3170c; --go-ink: #fff; font-family: 'Instrument Sans Variable', system-ui, sans-serif; color: var(--ink); }
+.bar.look-bales, .studio.look-bales { --ground: #c9c9c6; --ink: #17181a; --go: #17181a; --go-ink: #fff; }
+main.whole { max-width: none; padding: 0; margin: 0; }
+
+.bar { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; gap: 1.25rem; padding: 1.35rem 2.75rem; font-size: 1rem; }
+.bar a, .bar summary { color: inherit; text-decoration: none; }
+.bar .name { font-weight: 750; font-size: 1.125rem; }
+.bar .sample { font-size: 0.9375rem; }
+.bar .sample a { text-decoration: underline; text-underline-offset: 0.2em; }
+.bar .state { font-weight: 650; padding: 0.3rem 0.8rem; border-radius: 99px; background: var(--ink); color: #fff; }
+.bar nav { margin-left: auto; display: flex; gap: 0.25rem; }
+.bar nav a { display: grid; place-items: center; min-height: 2.75rem; padding: 0 0.8rem; border-radius: 99px; font-weight: 550; }
+.bar nav a:hover { background: rgb(255 255 255 / 0.28); }
+.bar nav a[aria-current] { font-weight: 750; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.35em; }
+.bar :focus-visible, .studio :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.studio { position: relative; min-height: 100dvh; background: var(--ground); overflow: hidden; }
+.studio canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
+.studio.ready canvas { opacity: 1; transition: opacity 260ms ease-out; }
+.slot { position: absolute; left: 44%; right: 1%; top: 3.5rem; bottom: 0; }
+.look-bales .slot { left: 37%; right: 8%; }
+.words { position: absolute; left: 2.75rem; top: 50%; width: min(34rem, 42vw); transform: translateY(-46%); }
+.words h1 { margin: 0 0 1.4rem; font: 700 1.75rem/1.1 'Instrument Sans Variable', sans-serif; color: inherit; text-transform: none; letter-spacing: 0; }
+.figure { display: block; margin: 0 0 0.6rem -0.04em; font-size: clamp(8rem, 17.5vw, 18rem); font-weight: 700; line-height: 0.76; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.figure small { font-size: 0.2em; font-weight: 700; letter-spacing: 0; margin-left: -0.1em; }
+.words p { margin: 0 0 1.8rem; font-size: 1.1875rem; line-height: 1.4; }
+.red-hand { display: inline-block; width: 1.4rem; height: 4px; margin-right: 0.6rem; vertical-align: 0.28em; background: #a3170c; }
+.go { display: inline-grid; place-items: center; min-height: 4rem; padding: 0 2.2rem; border-radius: 99px; background: var(--go); color: var(--go-ink); font-size: 1.25rem; font-weight: 700; text-decoration: none; box-shadow: 0 10px 24px -10px rgb(40 15 0 / 0.6); transition: transform 140ms ease-out, filter 140ms; }
+.go:hover { filter: brightness(1.15); }
+.go:active { transform: translateY(2px); }
+.words .aside { margin: 1.5rem 0 0; font-size: 1rem; }
+.aside a { display: inline-block; padding: 0.55rem 0; color: inherit; text-underline-offset: 0.25em; }
+.layers { position: absolute; left: 0; top: 0; margin: 0; padding: 0; list-style: none; opacity: 0; font-size: 0.9375rem; }
+.ready .layers { opacity: 1; transition: opacity 500ms 1.6s; }
+.layers li { position: absolute; left: 0.9rem; top: -0.7em; white-space: nowrap; line-height: 1.4; }
+.layers b { font-weight: 700; }
+
+.studio.flat canvas { display: none; }
+.flat .layers { position: absolute; left: auto; right: 8vw; top: 50%; translate: 0 -50%; opacity: 1; font-size: 1.25rem; }
+.flat .layers li { position: static; line-height: 2; }
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .bar { gap: 0.75rem; }
+  .bar nav a { padding-inline: 0.5rem; font-size: 0.9375rem; white-space: nowrap; }
+  .bar .name { white-space: nowrap; }
+  .words { width: 38vw; }
+  .figure { font-size: 14vw; }
+  .look-bales .slot { left: 42%; right: -2%; top: 7rem; bottom: 4rem; }
+  .look-bales .layers { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 70rem) { .bar { padding-inline: 1.5rem; } .words { left: 1.5rem; } .bar nav a { padding-inline: 0.55rem; } .bar .sample span { display: none; } }
+@media (max-width: 899px) {
+  .bar { flex-wrap: wrap; gap: 0 0.75rem; padding: 0.9rem 1.25rem 0; }
+  .bar .name { flex: 1; min-width: 0; font-size: min(1.125rem, 4.9vw); white-space: nowrap; }
+  .bar .sample { order: 3; width: 100%; }
+  .bar nav { display: none; }
+  .bar details { margin-left: auto; position: relative; }
+  .bar summary { min-height: 2.75rem; display: grid; place-items: center; padding: 0 0.4rem; font-weight: 700; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 0.3em; }
+  .bar summary::-webkit-details-marker { display: none; }
+  .bar details > div { position: absolute; right: 0; top: 100%; width: 12rem; padding: 0.5rem; border-radius: 1rem; background: #fff; box-shadow: 0 16px 40px -12px rgb(40 15 0 / 0.5); }
+  .bar details a { display: block; padding: 0.7rem 0.9rem; font-weight: 600; }
+  .studio { min-height: max(100svh, 40rem); display: flex; flex-direction: column; }
+  .slot, .look-bales .slot { left: 0; right: 0; top: 16.2rem; bottom: 9.9rem; }
+  .words { position: static; transform: none; width: auto; flex: 1; display: flex; flex-direction: column; padding: 5.6rem 1.25rem 0.9rem; z-index: 1; }
+  .words h1 { font-size: 1.25rem; margin-bottom: 0.4rem; position: relative; }
+  .figure { font-size: min(38vw, 10rem); margin-bottom: 0.5rem; }
+  .words p { margin: 0; font-size: 1.0625rem; position: relative; }
+  .go { margin-top: auto; position: relative; min-height: 3.75rem; }
+  .words .aside { margin: 0.3rem 0 0; font-size: 0.9375rem; text-align: center; }
+  .layers { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .flat .layers { clip-path: none; width: auto; height: auto; left: 1.25rem; right: auto; top: 58%; }
+}
+@media (min-width: 900px) { .bar details { display: none; } }
+@media (prefers-reduced-motion: reduce) { .studio.ready canvas, .ready .layers, .go { transition: none; } }

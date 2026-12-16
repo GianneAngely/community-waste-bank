@@ -66,8 +66,10 @@ export function App() {
     )
   if (!app) return <Welcome onSample={() => save(sampleBook(today()))} onEmpty={() => save(emptyBook()).then(() => { location.hash = '#/settings' })} />
 
+  const studio = !PAGES.some(([id]) => id === route.page && id !== 'overview') && app.book.entries.some((entry) => !entry.voided)
   return (
     <AppContext.Provider value={app}>
+      {studio ? <StudioBar name={app.book.settings.community} sample={app.book.settings.isSample} online={online} /> : <>
       <header className="tarp">
         <a className="brand" href="#/overview">{app.book.settings.community || 'Community Waste Bank'}</a>
         <nav aria-label="Main">
@@ -83,7 +85,8 @@ export function App() {
           <a href="#/settings">Start your own book</a>
         </p>
       )}
-      <main>
+      </>}
+      <main className={studio ? 'whole' : undefined}>
         {route.page === 'weigh-in' ? <WeighIn householdId={route.id} />
           : route.page === 'passbooks' ? <Passbooks householdId={route.id} />
           : route.page === 'pickups' ? <Pickup />
@@ -123,5 +126,19 @@ function Welcome({ onSample, onEmpty }: { onSample: () => void; onEmpty: () => v
         </div>
       </div>
     </main>
+  )
+}
+
+/** The quiet frame around the Overview picture. */
+function StudioBar({ name, sample, online }: { name: string; sample: boolean; online: boolean }) {
+  const links = PAGES.map(([id, label]) => <a key={id} href={`#/${id}`} aria-current={id === 'overview' ? 'page' : undefined}>{label}</a>)
+  return (
+    <header className={`bar look-${new URLSearchParams(location.search).get('look') ?? 'scale'}`}>
+      <a className="name" href="#/overview">{name || 'Community Waste Bank'}</a>
+      {sample && <span className="sample">Sample data<span>, invented</span>. <a href="#/settings">Start your own</a></span>}
+      {!online && <span className="state">Offline, still saving</span>}
+      <nav aria-label="Main">{links}</nav>
+      <details><summary>Menu</summary><div>{links}</div></details>
+    </header>
   )
 }

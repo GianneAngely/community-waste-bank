@@ -1,36 +1,64 @@
-import { useEffect, useState } from 'react'
-import { active, balances, stock } from '../core/ledger'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { active, stock } from '../core/ledger'
 import { formatKg } from '../core/money'
-import { monthsEnding, periodReport } from '../core/reports'
+import { periodReport } from '../core/reports'
 import { showMonth, today, useApp } from '../ui'
-import { Block } from './Material'
-
-const BLOCK_SIZES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000].map((kg) => kg * 1000)
-
-// What this page showed last time, so a pickup recorded since then can be seen leaving.
-let lastSent: Map<string, number> | undefined
+import '../studio/studio.css'
 
 const sum = (weights: Map<string, number>) => [...weights.values()].reduce((total, grams) => total + grams, 0)
 
+// What this page showed last time, so a weighing or pickup recorded since then can be seen arriving.
+let last: { sent: Map<string, number>; collected: number } | undefined
+
+/** Two looks to choose from: `?look=bales` shows the second one. */
+const look = new URLSearchParams(location.search).get('look') === 'bales' ? 'bales' : 'scale'
+
 export function Overview() {
-  const { book, money } = useApp()
+  const { book } = useApp()
   const month = today().slice(0, 7)
   const stored = stock(book.entries)
   const sent = new Map<string, number>()
   for (const entry of active(book.entries))
     if (entry.kind === 'sale') for (const line of entry.lines) sent.set(line.materialId, (sent.get(line.materialId) ?? 0) + line.grams)
-  const [before] = useState(() => lastSent ?? sent)
-  useEffect(() => { lastSent = sent })
+  const sentTotal = sum(sent), storedTotal = sum(stored), collected = sentTotal + storedTotal
+  const [before] = useState(() => last)
+  useEffect(() => { last = { sent, collected } })
+  const report = periodReport(book, month)
+  const layers = book.materials
+    .map((m) => ({ id: m.id, name: m.name, color: m.color, now: sent.get(m.id) ?? 0, before: before ? before.sent.get(m.id) ?? 0 : 0, stored: stored.get(m.id) ?? 0 }))
+  const key = JSON.stringify([useScreen(), layers])
 
-  const columns = book.materials
-    .map((material) => ({ material, stored: stored.get(material.id) ?? 0, sent: sent.get(material.id) ?? 0 }))
-    .filter((column) => column.stored + column.sent > 0)
-  const sentTotal = sum(sent)
-  const storedTotal = sum(stored)
-  const tallest = Math.max(...columns.map((column) => column.stored + column.sent), 0)
-  const block = BLOCK_SIZES.find((size) => tallest / size <= 72) ?? BLOCK_SIZES.at(-1)!
+  const played = useRef(false)
+  const page = useRef<HTMLElement>(null), number = useRef<HTMLSpanElement>(null)
+  const [state, setState] = useState<'waiting' | 'ready' | 'flat'>('waiting')
+  useLayoutEffect(() => {
+    if (!collected) return
+    const holder = page.current!, canvas = document.createElement('canvas')
+    let left = false, close: (() => void) | undefined
+    canvas.setAttribute('aria-hidden', 'true')
+    holder.prepend(canvas)
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    Promise.all([import('../studio/stage'), look === 'scale' ? import('../studio/scale') : import('../studio/bales'), document.fonts.load('700 20px "Instrument Sans Variable"', '0')])
+      .then(([{ openStage }, piece]) => {
+        if (left) return
+        const onCount = (grams: number) => { number.current!.textContent = formatKg(grams, 0) }
+        const slot = holder.querySelector('.slot')!.getBoundingClientRect(), box = canvas.getBoundingClientRect()
+        const frame = { x: slot.left + slot.width / 2 - box.left, y: slot.top + slot.height / 2 - box.top, height: slot.height }
+        const names = holder.querySelectorAll<HTMLElement>('.layers li')
+        const onPlace = (spots: [number, number][]) => spots.forEach(([x, y], i) => { names[i].style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` })
+        const moved = !played.current && (!before || before.collected !== collected || before.sent.size !== sent.size || sum(before.sent) !== sentTotal)
+        played.current = true
+        const built = 'buildScale' in piece
+          ? piece.buildScale({ sent: [before ? sum(before.sent) : 0, sentTotal], collected: [before?.collected ?? 0, collected], drop: moved, onCount })
+          : piece.buildBales({ layers: layers.filter((l) => l.now), drop: moved, first: !before, onCount })
+        close = openStage(canvas, 'scaleLook' in piece ? piece.scaleLook() : piece.balesLook(), built, frame, onPlace, calm)
+        setState('ready')
+      })
+      .catch((problem) => { console.warn(problem); canvas.remove(); if (!left) setState('flat') }) // no 3D on this device: the text stands on its own
+    return () => { left = true; close?.(); canvas.remove() }
+  }, [key])
 
-  if (!columns.length)
+  if (!collected)
     return (
       <section className="empty">
         <h1>Nothing weighed yet</h1>
@@ -42,103 +70,38 @@ export function Overview() {
       </section>
     )
 
-  const report = periodReport(book, month)
-  const months = monthsEnding(month, 6)
-  const history = months.map((m) => periodReport(book, m))
-  const peak = Math.max(...history.map((h) => h.collectedTotal), 1)
-  const gaveThisMonth = new Set(
-    active(book.entries).flatMap((e) => (e.kind === 'deposit' && e.date.startsWith(month) ? [e.householdId] : [])))
-  const members = book.households.filter((h) => !h.left)
-  const owed = [...balances(book.entries).values()].reduce((sum, value) => sum + value, 0)
-
-  const wasSent = (id: string) => Math.round((before.get(id) ?? 0) / block)
-  const leaving = columns.reduce((count, column) => count + Math.max(0, Math.round(column.sent / block) - wasSent(column.material.id)), 0)
-  const step = Math.min(70, 1500 / leaving)
-  let turn = 0
-
   return (
-    <>
-      <section className="pile">
-        <div className="pile-head">
-          <h1><b><Count from={sum(before)} to={sentTotal} ms={400 + leaving * step} /> kg</b> sent to recyclers</h1>
-          <p>{formatKg(storedTotal, 0)} kg more is sorted and waiting for pickup.</p>
-          <a className="button primary" href="#/weigh-in">Weigh in a household</a>
-        </div>
-        <div className="heaps">
-          {columns.map(({ material, ...weight }) => {
-            const sentBlocks = Math.round(weight.sent / block)
-            const storedBlocks = Math.max(weight.stored > 0 ? 1 : 0, Math.round(weight.stored / block))
-            return (
-              <figure key={material.id}>
-                <div className="heap">
-                  {Array.from({ length: sentBlocks + storedBlocks }, (_, i) => (
-                    <Block key={i} id={material.id} color={material.color} stored={i >= sentBlocks}
-                      sentAt={i < sentBlocks && i >= wasSent(material.id) ? turn++ * step : undefined} />
-                  ))}
-                </div>
-                <figcaption>
-                  <strong>{material.name}</strong>
-                  <span>{formatKg(weight.sent, 0)} kg sent</span>
-                  <span>{formatKg(weight.stored, 0)} kg here</span>
-                </figcaption>
-              </figure>
-            )
-          })}
-        </div>
-        <p className="key">
-          <span><Block /> Sent to a recycler</span>
-          <span><Block stored /> Still stored here</span>
-          <span>Each block is {formatKg(block, 0)} kg</span>
+    <section className={`studio look-${look} ${state}`} ref={page}>
+      <div className="slot" aria-hidden="true" />
+      <div className="words">
+        <h1>
+          <span className="sr">{formatKg(sentTotal, 0)} kg sent to recyclers</span>
+          <span aria-hidden="true"><span className="figure"><span ref={number}>{formatKg(sentTotal, 0)}</span> <small>kg</small></span> sent to recyclers</span>
+        </h1>
+        <p>
+          {look === 'scale'
+            ? <><i className="red-hand" aria-hidden="true" />{formatKg(storedTotal, 0)} kg more is waiting for pickup.</>
+            : <>{formatKg(storedTotal, 0)} kg more is waiting for pickup.</>}
         </p>
-      </section>
-
-      <div className="split">
-        <section>
-          <h2>{report.depositors} of {report.members} households brought something in {showMonth(month)}</h2>
-          <ul className="lanes">
-            {members.map((household) => (
-              <li key={household.id}>
-                <a href={`#/passbooks/${household.id}`} className={gaveThisMonth.has(household.id) ? 'gave' : ''}
-                  title={`${household.name}, ${household.address}`}>
-                  <span className="sr">{household.name}, {household.address}, {gaveThisMonth.has(household.id) ? 'brought material' : 'not yet'}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="hint">Each square is a household. Filled squares have deposited this month. Select one to open its passbook.</p>
-        </section>
-        <section>
-          <h2>Collected in the last six months</h2>
-          <table className="bars">
-            <tbody>
-              {months.map((m, i) => (
-                <tr key={m}>
-                  <th scope="row">{showMonth(m, 'short')}</th>
-                  <td><i style={{ width: `${(history[i].collectedTotal / peak) * 100}%` }} /></td>
-                  <td className="num">{formatKg(history[i].collectedTotal, 0)} kg</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="hint">{showMonth(month)} is still running. Households hold {money(owed)} in savings.</p>
-        </section>
+        <a className="go" href="#/weigh-in">Weigh in a household</a>
+        <p className="aside"><a href="#/reports">{report.depositors} of {report.members} households brought something in {showMonth(month)}</a></p>
       </div>
-    </>
+      <ul className={look === 'bales' ? 'layers' : 'sr'} aria-label="Sent to recyclers, by material">
+        {layers.filter((l) => l.now).map((l) => <li key={l.id}>{l.name} <b>{formatKg(l.now, 0)} kg</b></li>)}
+      </ul>
+    </section>
   )
 }
 
-/** Runs the total up while the blocks fill, after a pickup. */
-function Count({ from, to, ms }: { from: number; to: number; ms: number }) {
-  const [now, setNow] = useState(from)
-  useEffect(() => {
-    if (to <= from || matchMedia('(prefers-reduced-motion: reduce)').matches) return setNow(to)
-    const start = performance.now() + 400 // the page appears first
-    let frame = requestAnimationFrame(function tick(time) {
-      const part = Math.min(1, Math.max(0, (time - start) / ms))
-      setNow(from + (to - from) * part)
-      if (part < 1) frame = requestAnimationFrame(tick)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [from, to, ms])
-  return formatKg(now, 0)
+function useScreen() {
+  const read = () => ({ width: document.documentElement.clientWidth, height: innerHeight })
+  const [size, setSize] = useState(read)
+  useLayoutEffect(() => {
+    // A phone changes its height while scrolling. Only a new width is worth a new picture there.
+    const follow = () => setSize((old) => { const now = read(); return !now.width || now.width === old.width && (now.width < 900 || now.height === old.height) ? old : now })
+    follow()
+    addEventListener('resize', follow)
+    return () => removeEventListener('resize', follow)
+  }, [])
+  return size
 }

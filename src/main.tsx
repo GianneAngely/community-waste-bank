@@ -1,3 +1,4 @@
+import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/sofia-sans'
 import '@fontsource-variable/sofia-sans-extra-condensed'
 import '@fontsource/courier-prime/latin-400.css'
