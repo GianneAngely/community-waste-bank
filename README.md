@@ -25,6 +25,8 @@ Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/perm
 
 ## Try it
 
+Open the [live demo](https://gianneangely.github.io/community-waste-bank/), or run it yourself:
+
 ```sh
 npm install
 npm run dev
