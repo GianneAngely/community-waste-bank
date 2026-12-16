@@ -109,7 +109,7 @@ export function Settings() {
       </div>
       {restoring && (
         <Dialog title="Replace the current book?" onClose={() => setRestoring(undefined)}>
-          <p>{restoring.name} has {restoring.book.households.length} households and {restoring.book.entries.length} entries. It replaces everything now on this device.</p>
+          <p>Households in {restoring.name}: {restoring.book.households.length}. Entries: {restoring.book.entries.length}. It replaces everything now on this device.</p>
           <div className="actions">
             <button className="primary" onClick={() => save(restoring.book).then(() => { say('Backup restored'); location.hash = '#/overview' }, () => { setRestoring(undefined); setFileError('This device could not save the backup. Try again.') })}>Replace the book</button>
             <button onClick={() => setRestoring(undefined)}>Cancel</button>

@@ -56,7 +56,7 @@ export function sampleBook(today: string): Book {
       const date = `${month}-${day}`
       if (date > today) break
       for (const household of households) {
-        if (household.joined > date || next() > 0.3 + m * 0.035) continue
+        if (household.joined > date || next() > 0.17 + m * 0.03) continue
         const picked = materials.filter(({ id }) => next() < (id === 'iron' ? 0.12 : id === 'cans' ? 0.35 : 0.5))
         if (!picked.length) picked.push(materials[0])
         const lines = picked.map(({ id, pricePerKg }) => ({

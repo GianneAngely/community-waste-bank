@@ -1,0 +1,78 @@
+# Community Waste Bank
+
+A waste bank works like a savings account for recyclables. Households bring sorted material, it is weighed, and its value is credited to their savings. The material then goes to a recycler.
+
+This app replaces the paper ledger behind that. It runs in a browser, works without internet, needs no account or server, and keeps the book on the device.
+
+![The overview, with one block for every 5 kg of material](docs/overview.png)
+
+## The waste problem
+
+Waste banks turn sorting at home into something that pays, and they operate in Indonesia, Thailand and other countries. Their records are the weak point. UN-Habitat's [Community Waste Bank Guidelines](https://unhabitat.org/community-waste-bank-guidelines) (2026, on Thailand) name low digitalization as a common gap and recommend digital tools for tracking transactions and environmental impact.
+
+Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/permen/permen-lhk-no-14-tahun-2021) asks waste banks to record the type and volume of material they handle, and calls for a report to partner local governments at least every six months. A volunteer with a notebook has to add all of that up by hand.
+
+## What it does
+
+- **Weigh in.** Pick a household, weigh each material, save. The credit uses the price of that day, so later price changes never alter old savings.
+- **Passbooks.** Every household has a running record of deposits and withdrawals that can be printed.
+- **Pickups.** Material counts as sent to recyclers only after a pickup is recorded. Until then it is shown as stored. A deposit alone does not prove that anything was recycled.
+- **Reports.** One month or six months on a single A4 page, or as CSV: weight by material, participation and money.
+- **Corrections.** Entries are never edited or deleted. A wrong one is voided with a reason and stays visible.
+- **Backup.** The whole book saves to one file and can be restored on another device.
+
+![Weighing in a household](docs/weigh-in.png)
+
+## Try it
+
+```sh
+npm install
+npm run dev
+```
+
+Choose **Try it with sample data** for 40 invented households and six months of entries. The app labels this data as a sample on every page and every printout.
+
+```sh
+npm test         # ledger, reports, export and backup rules
+npm run build    # production build with offline support
+npm run preview  # serve that build, then stop the server to see it work offline
+```
+
+## How it is built
+
+| Part | Role |
+|---|---|
+| `src/core` | The ledger in plain TypeScript with no browser code: balances, stock, reports, CSV, backup |
+| `src/views` | One file per screen, in React |
+| `src/store.ts` | Saves to IndexedDB and keeps open tabs in step |
+
+Three decisions shape the code:
+
+1. **Whole numbers only.** Weight is stored in grams and money in the smallest unit of the currency, so balances never drift from rounding.
+2. **One rule guards the book.** `findProblem` replays every entry in date order and stops at the first negative savings balance or the first kilogram sold that was never stored. Deposits, withdrawals, pickups, corrections and restored backups all pass through it.
+3. **Saved means saved.** The screen confirms an entry only after the device has written it.
+
+## Measuring whether it works
+
+The app produces these numbers itself:
+
+- kilograms sent to recyclers each month, by material
+- share of member households that deposit at least once a month
+- kilograms still stored, which shows when pickups fall behind
+
+One number needs a person with a watch: how long the monthly report takes by hand and with the app.
+
+## Limits
+
+- It has not been used by a real waste bank yet. All figures in the app and the screenshots are sample data.
+- The book lives on one device. Two officers cannot record at the same time on different phones.
+- Anyone who can open the device can open the book.
+- The report covers the figures the regulation asks for, but it is not the official form.
+
+## Next
+
+Test it on a weighing day with one neighbourhood waste bank in Bali, add Indonesian and Thai, then let two devices share a book.
+
+## License
+
+MIT
