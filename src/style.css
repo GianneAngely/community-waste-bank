@@ -91,7 +91,8 @@ input.large { min-height: 4rem; font-size: 1.875rem; font-weight: 700; font-vari
 .row > span:not(.num, .value) { flex: 1; min-width: 0; }
 .row strong { display: block; font-weight: 650; }
 .row b { font-weight: 650; }
-.row .value { color: var(--soft); text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.row .value { margin-left: auto; color: var(--soft); text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.row > span:has(+ .value) { flex: 1 0 auto; max-width: 70%; }
 .row > .icon:last-child:not(:first-child) { width: 1.25rem; margin: 0 -0.35rem 0 -0.35rem; color: var(--soft); }
 a.row:active, button.row:active, .file:active { scale: none; background: var(--press); }
 .row:focus-visible { outline-offset: -3px; border-radius: 1rem; }

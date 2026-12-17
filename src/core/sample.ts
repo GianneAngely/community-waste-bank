@@ -84,5 +84,5 @@ export function sampleBook(today: string): Book {
     entries.push({ ...base(), kind: 'sale', date: pickup, buyer: 'Sample collector', lines, received: Math.round(received / 500) * 500 })
   })
 
-  return { settings: { community: 'Sample Banjar Waste Bank', currency: 'IDR', isSample: true }, households, materials, entries }
+  return { settings: { community: 'Sample Community Waste Bank', currency: 'IDR', isSample: true }, households, materials, entries }
 }
