@@ -1,6 +1,7 @@
-// Digits people actually use, which for rupiah differs from the ISO default.
+// Digits people actually use, which for some currencies differs from the ISO default.
 const MINOR_DIGITS: Record<string, number> = {
-  IDR: 0, VND: 0, THB: 2, PHP: 2, INR: 2, BDT: 2, KES: 2, GHS: 2, NGN: 2, ZAR: 2, BRL: 2, COP: 0, USD: 2,
+  USD: 2, EUR: 2, GBP: 2, JPY: 0,
+  BDT: 2, BRL: 2, COP: 0, GHS: 2, IDR: 0, INR: 2, KES: 2, MXN: 2, MYR: 2, NGN: 2, PHP: 2, PKR: 2, THB: 2, VND: 0, ZAR: 2,
 }
 
 export const CURRENCIES = Object.keys(MINOR_DIGITS)

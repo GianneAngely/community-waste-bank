@@ -8,9 +8,11 @@ This app replaces the paper ledger behind that. It opens in a browser or install
 
 ## The waste problem
 
-Waste banks turn sorting at home into something that pays, and they operate in Indonesia and Thailand. Their records are the weak point. UN-Habitat's [Community Waste Bank Guidelines](https://unhabitat.org/community-waste-bank-guidelines) (2026, on Thailand) name low digitalization as a common gap and recommend digital tools for tracking transactions and environmental impact.
+People generate more than two billion tonnes of municipal solid waste every year. In 2020, 38 percent of it was dumped in the environment or burned in the open, according to the [Global Waste Management Outlook 2024](https://www.unep.org/resources/global-waste-management-outlook-2024) by UNEP and the International Solid Waste Association.
 
-Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/permen/permen-lhk-no-14-tahun-2021) asks waste banks to record the type and volume of material they handle, and calls for a report to partner local governments at least every six months. A volunteer with a notebook has to add all of that up by hand.
+Waste banks turn sorting at home into something that pays. Their records are the weak point. UN-Habitat's [Community Waste Bank Guidelines](https://unhabitat.org/community-waste-bank-guidelines) (2026, based on waste banks in Thailand) name low digitalization as a common gap and recommend digital tools for tracking transactions and environmental impact.
+
+Where waste banks are an established model, reporting can be a formal duty. In Indonesia, for example, [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/permen/permen-lhk-no-14-tahun-2021) asks them to record the type and volume of material they handle, and those that partner with the government to report at least every six months. A volunteer with a notebook has to add all of that up by hand.
 
 ## What it does
 
@@ -19,6 +21,7 @@ Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/perm
 - **Pickups.** Material counts as sent to recyclers only after a pickup is recorded. Until then it is shown as stored. A deposit alone does not prove that anything was recycled.
 - **Reports.** One month or six months on a single A4 page, or as CSV: weight by material, participation and money.
 - **Corrections.** Entries are never edited or deleted. A wrong one is voided with a reason and stays visible.
+- **Local money.** Each community sets its own currency, materials and prices.
 - **Backup.** The whole book saves to one file and can be restored on another device.
 
 ![Weighing in a household](docs/weigh-in.png)
@@ -77,11 +80,11 @@ One number needs a person with a watch: how long the monthly report takes by han
 - It has not been used by a real waste bank yet. All figures in the app and the screenshots are sample data.
 - The book lives on one device. Two officers cannot record at the same time on different phones.
 - Anyone who can open the device can open the book.
-- The report covers the figures the regulation asks for, but it is not the official form.
+- The report covers weight, participation and money, but it is not an official form of any government.
 
 ## Next
 
-Test it on a weighing day with one neighbourhood waste bank in Bali, add Indonesian and Thai, then let two devices share a book.
+Run a trial with one community waste bank, add more languages, then let two devices share a book.
 
 ## License
 

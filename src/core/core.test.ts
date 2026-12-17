@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromBackup, toBackup } from './backup'
 import { cell, ledgerCsv, reportCsv } from './csv'
 import { addEntry, balances, depositValue, findProblem, passbook, stock, voidEntry } from './ledger'
-import { formatMoney, parseKg, parseMoney } from './money'
+import { CURRENCIES, formatMoney, minorDigits, moneyToInput, parseKg, parseMoney } from './money'
 import { addMonths, monthEnd, monthsEnding, periodReport } from './reports'
 import { emptyBook, sampleBook } from './sample'
 import type { Book, Deposit, Entry, Sale, Withdrawal } from './types'
@@ -21,7 +21,7 @@ const bookWith = (...entries: Entry[]): Book => ({
   settings: { community: 'Test', currency: 'IDR', isSample: false },
   households: [
     { id: 'a', name: 'Ana', address: '1', joined: '2026-01-01' },
-    { id: 'b', name: 'Budi', address: '2', joined: '2026-03-10' },
+    { id: 'b', name: 'Ben', address: '2', joined: '2026-03-10' },
   ],
   entries,
 })
@@ -112,13 +112,21 @@ describe('typed numbers', () => {
     expect(parseMoney('12.50', 'THB')).toBe(1250)
     expect(formatMoney(1250, 'THB')).toContain('12.50')
     expect(formatMoney(12500, 'IDR')).toContain('12,500')
+    expect(formatMoney(135, 'USD')).toBe('$1.35')
+    expect(formatMoney(1250, 'JPY')).toBe('¥1,250')
+  })
+
+  it('reads back every price it shows, in every currency', () => {
+    for (const currency of CURRENCIES)
+      for (const minor of [0, 5, 30, 110, 1999, 123456]) expect(parseMoney(moneyToInput(minor, currency), currency)).toBe(minor)
+    expect(minorDigits('EUR')).toBe(2)
   })
 })
 
 describe('export', () => {
   it('stops names from running as spreadsheet formulas', () => {
     expect(cell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`)
-    expect(cell('Made, house 3')).toBe('"Made, house 3"')
+    expect(cell('Maria, house 3')).toBe('"Maria, house 3"')
   })
 
   it('writes the entry total once, so the column can be summed', () => {
@@ -129,15 +137,39 @@ describe('export', () => {
     expect(rows[2]).toBe('2026-01-05,deposit,Ana,Cardboard,1,,')
   })
 
+  it('writes cents as decimals', () => {
+    const book = bookWith(deposit('2026-01-05', 'a', 2500, 30), withdrawal('2026-01-06', 'a', 5))
+    book.settings.currency = 'USD'
+    const rows = ledgerCsv(book).trim().split('\r\n')
+    expect(rows[0]).toContain('entry_total_USD')
+    expect(rows[1]).toBe('2026-01-05,deposit,Ana,PET bottles,2.5,0.75,')
+    expect(rows[2]).toBe('2026-01-06,withdrawal,Ana,,,0.05,')
+  })
+
   it('lists collected and sent weight by material', () => {
     const book = bookWith(deposit('2026-01-05', 'a', 5000, 1), sale('2026-01-31', 4000))
     expect(reportCsv(book, ['2026-01'], [periodReport(book, '2026-01')])).toContain('2026-01,PET bottles,5,4')
   })
 })
 
+describe('money with cents', () => {
+  it('adds savings from rounded lines and never loses a cent', () => {
+    const book = bookWith(deposit('2026-01-05', 'a', 2500, 30), deposit('2026-01-05', 'a', 1300, 4), deposit('2026-01-06', 'a', 400, 110))
+    expect(balances(book.entries).get('a')).toBe(75 + 5 + 44)
+    expect(periodReport(book, '2026-01').credited).toBe(124)
+    expect(addEntry(book, withdrawal('2026-01-07', 'a', 125)).problem).toMatchObject({ kind: 'overdrawn', short: 1 })
+    expect(addEntry(book, withdrawal('2026-01-07', 'a', 124)).problem).toBeNull()
+  })
+})
+
 describe('backup', () => {
   it('restores exactly what was saved', () => {
     const book = sampleBook('2026-12-16')
+    expect(fromBackup(toBackup(book))).toEqual(book)
+  })
+
+  it('still opens a book kept in rupiah', () => {
+    const book = bookWith(deposit('2026-01-05', 'a', 2500, 3000))
     expect(fromBackup(toBackup(book))).toEqual(book)
   })
 
@@ -150,6 +182,15 @@ describe('backup', () => {
 })
 
 describe('sample book', () => {
+  it('keeps the weights shown in the video', () => {
+    const book = sampleBook('2026-12-18')
+    const sent = book.entries.flatMap((entry) => (entry.kind === 'sale' ? entry.lines : [])).reduce((sum, line) => sum + line.grams, 0)
+    expect(sent).toBe(740_000)
+    expect([...stock(book.entries).values()].reduce((sum, grams) => sum + grams, 0)).toBe(178_300)
+    expect(periodReport(book, '2026-12')).toMatchObject({ depositors: 21, members: 40 })
+    expect(new Set(book.households.map((household) => household.name)).size).toBe(40)
+  })
+
   it('is labelled, repeatable and internally consistent on any day', () => {
     for (const day of ['2026-12-16', '2027-01-01', '2028-02-29']) {
       const book = sampleBook(day)

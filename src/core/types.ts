@@ -1,5 +1,5 @@
-// Weights are whole grams and money is whole minor units (cents, or rupiah for
-// currencies without decimals), so no balance ever depends on float rounding.
+// Weights are whole grams and money is whole minor units (cents, or the
+// currency itself where it has no decimals), so no balance ever depends on float rounding.
 
 export interface Household {
   id: string
