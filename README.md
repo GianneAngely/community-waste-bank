@@ -8,7 +8,7 @@ This app replaces the paper ledger behind that. It opens in a browser or install
 
 ## The waste problem
 
-Waste banks turn sorting at home into something that pays, and they operate in Indonesia, Thailand and other countries. Their records are the weak point. UN-Habitat's [Community Waste Bank Guidelines](https://unhabitat.org/community-waste-bank-guidelines) (2026, on Thailand) name low digitalization as a common gap and recommend digital tools for tracking transactions and environmental impact.
+Waste banks turn sorting at home into something that pays, and they operate in Indonesia and Thailand. Their records are the weak point. UN-Habitat's [Community Waste Bank Guidelines](https://unhabitat.org/community-waste-bank-guidelines) (2026, on Thailand) name low digitalization as a common gap and recommend digital tools for tracking transactions and environmental impact.
 
 Indonesia's [Ministerial Regulation LHK 14/2021](https://pasal.id/peraturan/permen/permen-lhk-no-14-tahun-2021) asks waste banks to record the type and volume of material they handle, and calls for a report to partner local governments at least every six months. A volunteer with a notebook has to add all of that up by hand.
 
