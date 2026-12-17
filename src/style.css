@@ -118,7 +118,7 @@ a.row:active, button.row:active, .file:active { scale: none; background: var(--p
   background: var(--ground);
 }
 .bar h1 { flex: 1; min-width: 0; font-size: 1.1875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar h1:has(.phone-only) { font-size: clamp(1rem, 4.6vw, 1.1875rem); line-height: 1.15; white-space: normal; text-wrap: balance; }
+.bar h1:has(.phone-only) { font-size: clamp(1rem, 4.6vw, 1.1875rem); line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .bar .back { margin-left: -0.6rem; }
 .bar .icon-button:last-of-type:not(.back) { margin-right: -0.5rem; }
 .chip { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.9rem; padding: 0 0.7rem; border: 0; border-radius: 99px; background: rgb(255 255 255 / 0.38); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
@@ -348,10 +348,16 @@ main > .page, main > .hero, .list { animation: rise 180ms ease-out; }
   .passbook td:nth-child(6) { grid-row: 1 / 4; grid-column: 3; display: grid; }
   .glance thead th:not(:first-child) { white-space: normal; }
 }
+/* Beside a title there is only room for the icon. The word stays for screen readers. */
+@media screen and (max-width: 499px) {
+  .chip.offline > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 374px) { .bar h1 { font-size: 1rem; } }
 @media (max-width: 359px) {
+  .bar h1, .bar h1:has(.phone-only) { font-size: 0.9375rem; }
+  .chip { padding: 0 0.55rem; font-size: 0.8125rem; }
+  .chip.offline { padding: 0 0.45rem; }
   .bar { gap: 0.3rem; }
-  .bar h1 { font-size: 1.0625rem; }
-  .chip.offline span { display: none; }
   .tiles span { white-space: normal; }
   .whom .date { width: 8rem; font-size: 0.9375rem; padding-inline: 0.5rem; }
 }
